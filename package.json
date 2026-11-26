@@ -1,0 +1,21 @@
+{
+  "name": "vapor-launcher",
+  "version": "1.0.0",
+  "description": "Ultra-lightweight Steam-style desktop launcher for standalone and local PC games",
+  "main": "resources/js/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "neu run",
+    "build": "neu build --release",
+    "test": "node --test tests/**/*.test.js"
+  },
+  "keywords": [
+    "game-launcher",
+    "steam",
+    "neutralinojs",
+    "lightweight",
+    "desktop"
+  ],
+  "author": "Vapor Team",
+  "license": "MIT"
+}

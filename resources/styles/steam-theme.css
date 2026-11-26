@@ -1,0 +1,1649 @@
+/* ==========================================================================
+   Windows UI 3 / Fluent Design System
+   (WinUI 3, Collapse Launcher, RecompLauncher, Wox & LastWave)
+   Strictly unslopped: quiet chrome, single accent, authentic typography.
+   ========================================================================== */
+
+/* Embedded Official Segoe UI & Fluent Fonts */
+@font-face {
+  font-family: 'Segoe UI Variable';
+  src: url('/fonts/segoeuithis.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Segoe UI Variable';
+  src: url('/fonts/segoeuithibd.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'FluentIcons';
+  src: url('/fonts/FluentIcons.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+:root {
+  /* Windows 11 Dark Neutral Ramp */
+  --win11-bg-base: #1c1c1c;
+  --win11-bg-alt: #161616;
+  --win11-pane-bg: #202020;
+  --win11-surface: #262626;
+  --win11-surface-hover: #2e2e2e;
+  --win11-surface-active: #222222;
+
+  /* Fluent Borders & Specular Hairlines */
+  --win11-border: rgba(255, 255, 255, 0.08);
+  --win11-border-hover: rgba(255, 255, 255, 0.16);
+  --win11-stroke: rgba(255, 255, 255, 0.06);
+
+  /* Single Accent: Windows 11 Fluent Blue */
+  --win11-accent: #60cdff;
+  --win11-accent-primary: #0078d4;
+  --win11-accent-hover: #106ebe;
+  --win11-accent-active: #005a9e;
+
+  /* Semantic Status Colors (Toned down) */
+  --win11-status-green: #6ccb5f;
+  --win11-status-red: #d13438;
+  --win11-status-red-hover: #b12a2e;
+
+  /* Typography Roles */
+  --win11-text-primary: #ffffff;
+  --win11-text-secondary: rgba(255, 255, 255, 0.76);
+  --win11-text-tertiary: rgba(255, 255, 255, 0.52);
+  --win11-text-disabled: rgba(255, 255, 255, 0.32);
+
+  /* Geometry & Curves */
+  --win11-radius-small: 4px;
+  --win11-radius-control: 6px;
+  --win11-radius-card: 8px;
+
+  --ease-fluent: cubic-bezier(0.1, 0.9, 0.2, 1);
+
+  --nav-pane-width: 240px;
+  --titlebar-height: 48px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  background: var(--win11-bg-base);
+  color: var(--win11-text-primary);
+  font-family: 'Segoe UI Variable', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* Custom Windows 11 Fluent Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Icons */
+.win11-btn-icon {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Collapse Dynamic Backdrop (Quiet, non-intrusive)
+   -------------------------------------------------------------------------- */
+.app-ambient-backdrop {
+  position: fixed;
+  inset: -20px;
+  background-size: cover;
+  background-position: center 25%;
+  background-repeat: no-repeat;
+  filter: blur(40px) brightness(0.65);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: background-image 0.4s var(--ease-fluent), opacity 0.4s var(--ease-fluent);
+  transform: scale(1.04);
+}
+
+.app-backdrop-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 28, 28, 0.88);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.win11-workspace, .win11-titlebar {
+  position: relative;
+  z-index: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 Title Bar & Header
+   -------------------------------------------------------------------------- */
+.win11-titlebar {
+  height: var(--titlebar-height);
+  background: #1f1f1f;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--win11-stroke);
+  z-index: 100;
+  flex-shrink: 0;
+}
+
+.titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.win11-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--win11-radius-control);
+  transition: background 0.15s var(--ease-fluent);
+}
+
+.win11-brand:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.win11-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.win11-app-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--win11-text-primary);
+}
+
+.titlebar-center {
+  flex: 1;
+  max-width: 440px;
+  margin: 0 16px;
+}
+
+/* Windows 11 AutoSuggestBox / Spotlight Input */
+.win11-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  cursor: pointer;
+}
+
+.search-icon-fluent {
+  position: absolute;
+  left: 10px;
+  width: 14px;
+  height: 14px;
+  fill: var(--win11-text-tertiary);
+  pointer-events: none;
+}
+
+.win11-search-input {
+  width: 100%;
+  height: 32px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--win11-radius-control);
+  padding: 0 74px 0 32px;
+  color: var(--win11-text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: all 0.15s var(--ease-fluent);
+}
+
+.win11-search-input:focus {
+  background: rgba(0, 0, 0, 0.45);
+  border-bottom: 2px solid var(--win11-accent-primary);
+}
+
+.search-shortcut-badge {
+  position: absolute;
+  right: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--win11-text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--win11-radius-small);
+  pointer-events: none;
+}
+
+.titlebar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 Navigation Pane (NavigationView)
+   -------------------------------------------------------------------------- */
+.win11-workspace {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  height: calc(100vh - var(--titlebar-height));
+}
+
+.win11-nav-pane {
+  width: var(--nav-pane-width);
+  background: var(--win11-pane-bg);
+  border-right: 1px solid var(--win11-stroke);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px 6px;
+}
+
+.nav-header-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--win11-text-tertiary);
+  padding: 8px 10px 4px 10px;
+  letter-spacing: 0.3px;
+}
+
+.win11-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--win11-radius-control);
+  color: var(--win11-text-secondary);
+  font-weight: 550;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.12s var(--ease-fluent);
+  margin-bottom: 2px;
+}
+
+.win11-nav-item:hover {
+  color: var(--win11-text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.win11-nav-item.active {
+  color: var(--win11-text-primary);
+  background: rgba(255, 255, 255, 0.07);
+  font-weight: 700;
+}
+
+/* Active indicator pill */
+.win11-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  background: var(--win11-accent-primary);
+  border-radius: 999px;
+}
+
+.nav-item-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.nav-pane-spacer {
+  flex: 1;
+}
+
+/* Collapse Launcher Quick Games Switcher */
+.nav-quick-games {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 2px;
+}
+
+.win11-quick-game-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--win11-radius-control);
+  cursor: pointer;
+  transition: all 0.12s var(--ease-fluent);
+}
+
+.win11-quick-game-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.win11-quick-game-item.active {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--win11-border);
+}
+
+.quick-game-poster {
+  width: 20px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--win11-stroke);
+  flex-shrink: 0;
+}
+
+.quick-game-title {
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--win11-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.win11-quick-game-item.active .quick-game-title {
+  color: #fff;
+  font-weight: 700;
+}
+
+.quick-game-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--win11-status-green);
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Main Content Area (ScaffoldPage)
+   -------------------------------------------------------------------------- */
+.win11-content-page {
+  flex: 1;
+  overflow-y: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* CommandBar */
+.win11-command-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 28px 8px 28px;
+  flex-shrink: 0;
+}
+
+.command-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.win11-pivot-button {
+  background: transparent;
+  border: none;
+  color: var(--win11-text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  padding: 6px 12px;
+  border-radius: var(--win11-radius-control);
+  cursor: pointer;
+  transition: all 0.12s var(--ease-fluent);
+}
+
+.win11-pivot-button:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--win11-text-primary);
+}
+
+.win11-pivot-button.active {
+  color: var(--win11-accent);
+  background: rgba(0, 120, 212, 0.12);
+  border: 1px solid rgba(0, 120, 212, 0.3);
+  font-weight: 650;
+}
+
+.command-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 Game Grid & Shelf View
+   -------------------------------------------------------------------------- */
+.win11-shelf {
+  padding: 8px 28px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Hero Showcase Card */
+.win11-hero-card {
+  position: relative;
+  width: 100%;
+  height: 230px;
+  border-radius: var(--win11-radius-card);
+  background-size: cover;
+  background-position: center 25%;
+  overflow: hidden;
+  border: 1px solid var(--win11-border);
+  display: flex;
+  align-items: flex-end;
+}
+
+.win11-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(20, 20, 20, 0.95) 0%, rgba(20, 20, 20, 0.75) 48%, rgba(20, 20, 20, 0.25) 100%);
+}
+
+.win11-hero-content {
+  position: relative;
+  z-index: 2;
+  padding: 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 60%;
+}
+
+.win11-badge {
+  display: inline-block;
+  align-self: flex-start;
+  background: rgba(0, 120, 212, 0.16);
+  color: var(--win11-accent);
+  border: 1px solid rgba(0, 120, 212, 0.35);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  padding: 2px 8px;
+  border-radius: var(--win11-radius-small);
+}
+
+.win11-hero-logo {
+  max-height: 42px;
+  max-width: 200px;
+  object-fit: contain;
+}
+
+.win11-hero-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: -0.2px;
+  line-height: 1.2;
+}
+
+.win11-hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--win11-text-secondary);
+}
+
+.win11-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* Games Poster Grid */
+.game-grid-win11 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 18px;
+}
+
+.win11-card {
+  position: relative;
+  border-radius: var(--win11-radius-card);
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  background: var(--win11-surface);
+  border: 1px solid var(--win11-border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  contain: layout style paint;
+  transition: 
+    transform 0.18s var(--ease-fluent),
+    border-color 0.18s var(--ease-fluent),
+    box-shadow 0.18s var(--ease-fluent);
+}
+
+.win11-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--win11-accent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.win11-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  content-visibility: auto;
+  transition: transform 0.25s var(--ease-fluent);
+}
+
+.win11-card:hover .win11-poster {
+  transform: scale(1.03);
+}
+
+.win11-card-shine {
+  display: none;
+}
+
+.win11-card-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(18, 18, 18, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  pointer-events: none;
+}
+
+.win11-card-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.25;
+}
+
+.win11-card-sub {
+  font-size: 11px;
+  color: var(--win11-text-secondary);
+  margin-top: 2px;
+}
+
+.win11-card-arch {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--win11-accent);
+  border: 1px solid rgba(96, 205, 255, 0.2);
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--win11-radius-small);
+  letter-spacing: 0.2px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.win11-badge-running {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--win11-status-green);
+  color: #000;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--win11-radius-small);
+  letter-spacing: 0.2px;
+  z-index: 5;
+}
+
+/* RecompLauncher Quick-Play Hover Button */
+.win11-card-quickplay {
+  position: absolute;
+  bottom: 44px;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  background: var(--win11-accent-primary);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 6px 16px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: all 0.16s var(--ease-fluent);
+  z-index: 12;
+}
+
+.win11-card:hover .win11-card-quickplay {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.win11-card-quickplay:hover {
+  background: var(--win11-accent-hover);
+  transform: translateX(-50%) scale(1.04);
+}
+
+.win11-card-quickplay.running {
+  background: var(--win11-status-red);
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 Game Detail View
+   -------------------------------------------------------------------------- */
+.win11-detail-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.win11-ambient-glow {
+  position: absolute;
+  top: -40px;
+  left: -5%;
+  right: -5%;
+  height: 440px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(50px);
+  opacity: 0.22;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.win11-detail-topbar {
+  padding: 14px 32px 0 32px;
+  z-index: 10;
+  position: relative;
+}
+
+.win11-detail-hero {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  background-size: cover;
+  background-position: center top;
+  display: flex;
+  align-items: flex-end;
+  z-index: 1;
+}
+
+.win11-detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--win11-bg-base) 0%, rgba(28, 28, 28, 0.8) 50%, rgba(28, 28, 28, 0.2) 100%);
+}
+
+.win11-detail-hero-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 24px 32px 16px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.win11-detail-game-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.win11-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.win11-tag-badge {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--win11-text-secondary);
+  border: 1px solid var(--win11-stroke);
+  border-radius: var(--win11-radius-small);
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.win11-detail-action-bar {
+  background: #232323;
+  border-top: 1px solid var(--win11-stroke);
+  border-bottom: 1px solid var(--win11-stroke);
+  padding: 14px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+}
+
+.win11-action-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.win11-action-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.win11-play-btn {
+  background: var(--win11-accent-primary);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--win11-radius-control);
+  padding: 9px 28px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.15s var(--ease-fluent);
+}
+
+.win11-play-btn:hover {
+  background: var(--win11-accent-hover);
+}
+
+.win11-play-btn:active {
+  transform: scale(0.99);
+}
+
+.win11-play-btn.running {
+  background: var(--win11-status-red);
+}
+
+.win11-play-btn.running:hover {
+  background: var(--win11-status-red-hover);
+}
+
+.win11-play-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.win11-stat-label {
+  font-size: 10.5px;
+  color: var(--win11-text-tertiary);
+  font-weight: 500;
+}
+
+.win11-stat-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+}
+
+.win11-detail-content {
+  padding: 24px 32px;
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+  position: relative;
+  z-index: 2;
+}
+
+.win11-panel-card {
+  background: var(--win11-surface);
+  border: 1px solid var(--win11-border);
+  border-radius: var(--win11-radius-card);
+  padding: 18px 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.win11-panel-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+  border-bottom: 1px solid var(--win11-stroke);
+  padding-bottom: 8px;
+}
+
+.win11-game-description {
+  font-size: 12.5px;
+  color: var(--win11-text-secondary);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.win11-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+}
+
+.win11-info-label {
+  color: var(--win11-text-tertiary);
+  font-weight: 500;
+}
+
+.win11-info-val {
+  color: var(--win11-text-primary);
+  font-weight: 600;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 Fluent Buttons
+   -------------------------------------------------------------------------- */
+.win11-btn-primary {
+  background: var(--win11-accent-primary);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--win11-radius-control);
+  padding: 7px 16px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s var(--ease-fluent);
+}
+
+.win11-btn-primary:hover {
+  background: var(--win11-accent-hover);
+}
+
+.win11-btn-primary:active {
+  transform: scale(0.99);
+}
+
+.win11-btn-standard {
+  background: var(--win11-surface);
+  color: var(--win11-text-primary);
+  border: 1px solid var(--win11-border);
+  border-radius: var(--win11-radius-control);
+  padding: 7px 14px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s var(--ease-fluent);
+}
+
+.win11-btn-standard:hover {
+  background: var(--win11-surface-hover);
+  border-color: var(--win11-border-hover);
+}
+
+.win11-btn-standard:active {
+  transform: scale(0.99);
+}
+
+.win11-btn-danger {
+  background: var(--win11-status-red);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--win11-radius-control);
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.12s;
+}
+
+.win11-btn-danger:hover {
+  background: var(--win11-status-red-hover);
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 ContentDialog (Modal)
+   -------------------------------------------------------------------------- */
+.win11-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: win11Fade 0.15s var(--ease-fluent);
+}
+
+@keyframes win11Fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes win11Pop {
+  from { opacity: 0; transform: scale(0.97) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.win11-dialog {
+  background: #2b2b2b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--win11-radius-card);
+  width: 540px;
+  max-width: 92vw;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: win11Pop 0.18s var(--ease-fluent);
+}
+
+.win11-dialog-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--win11-stroke);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.win11-dialog-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.win11-dialog-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.win11-dialog-footer {
+  padding: 14px 20px;
+  background: rgba(0, 0, 0, 0.15);
+  border-top: 1px solid var(--win11-stroke);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.win11-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.win11-form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--win11-text-secondary);
+}
+
+.win11-form-input, .win11-form-select {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--win11-radius-control);
+  padding: 8px 10px;
+  color: var(--win11-text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition: all 0.12s var(--ease-fluent);
+}
+
+.win11-form-input:focus, .win11-form-select:focus {
+  background: rgba(0, 0, 0, 0.35);
+  border-bottom: 2px solid var(--win11-accent-primary);
+}
+
+.win11-form-select option {
+  background: #2b2b2b;
+  color: #fff;
+}
+
+/* --------------------------------------------------------------------------
+   Wox Spotlight Command Palette (Inspired by Wox-launcher/Wox & Raycast)
+   -------------------------------------------------------------------------- */
+.wox-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  z-index: 3000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10vh;
+  animation: win11Fade 0.15s var(--ease-fluent);
+}
+
+.wox-palette {
+  background: #242424;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--win11-radius-card);
+  width: 700px;
+  max-width: 92vw;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: win11Pop 0.18s var(--ease-fluent);
+}
+
+.wox-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--win11-stroke);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.wox-search-icon {
+  width: 16px;
+  height: 16px;
+  fill: var(--win11-accent-primary);
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+
+.wox-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 550;
+}
+
+.wox-input::placeholder {
+  color: var(--win11-text-tertiary);
+  font-weight: 450;
+}
+
+.wox-esc-badge {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--win11-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--win11-radius-small);
+  cursor: pointer;
+}
+
+.wox-body {
+  display: flex;
+  height: 360px;
+  overflow: hidden;
+}
+
+.wox-results {
+  flex: 1.2;
+  overflow-y: auto;
+  padding: 6px;
+  border-right: 1px solid var(--win11-stroke);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wox-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--win11-radius-control);
+  cursor: pointer;
+  transition: all 0.1s var(--ease-fluent);
+}
+
+.wox-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.wox-item.active {
+  background: rgba(0, 120, 212, 0.14);
+  border: 1px solid rgba(0, 120, 212, 0.35);
+}
+
+.wox-item-icon {
+  width: 28px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--win11-stroke);
+  flex-shrink: 0;
+}
+
+.wox-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wox-item-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wox-item.active .wox-item-title {
+  color: var(--win11-accent);
+}
+
+.wox-item-sub {
+  font-size: 11px;
+  color: var(--win11-text-tertiary);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wox-item-badge {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--win11-text-tertiary);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+
+.wox-item-badge.running {
+  background: var(--win11-status-green);
+  color: #000;
+}
+
+.wox-empty {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--win11-text-tertiary);
+  font-size: 12.5px;
+}
+
+.wox-preview {
+  flex: 1;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.wox-preview-cover-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--win11-radius-control);
+  overflow: hidden;
+  margin-bottom: 12px;
+  background: #111;
+  border: 1px solid var(--win11-border);
+}
+
+.wox-preview-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wox-preview-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.25;
+}
+
+.wox-preview-developer {
+  font-size: 11.5px;
+  color: var(--win11-text-secondary);
+  margin-top: 2px;
+}
+
+.wox-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.wox-preview-tag {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--win11-text-secondary);
+  font-size: 10px;
+  font-weight: 550;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.wox-preview-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--win11-stroke);
+  border-bottom: 1px solid var(--win11-stroke);
+  margin-bottom: 12px;
+}
+
+.wox-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wox-stat-item .stat-lbl {
+  font-size: 10px;
+  color: var(--win11-text-tertiary);
+  font-weight: 500;
+}
+
+.wox-stat-item .stat-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.wox-preview-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.wox-action-launch {
+  padding: 8px;
+  font-size: 12.5px;
+  justify-content: center;
+}
+
+.wox-action-folder {
+  padding: 7px;
+  font-size: 11.5px;
+  justify-content: center;
+}
+
+.wox-footer {
+  padding: 8px 16px;
+  background: rgba(0, 0, 0, 0.25);
+  border-top: 1px solid var(--win11-stroke);
+  display: flex;
+  align-items: center;
+}
+
+.wox-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shortcut-pill {
+  font-size: 10.5px;
+  color: var(--win11-text-tertiary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shortcut-pill kbd {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--win11-text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 9.5px;
+  font-family: inherit;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   LastWave Floating Bottom Status Bar
+   -------------------------------------------------------------------------- */
+.lastwave-bar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #252525;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 6px 14px 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  z-index: 2000;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  animation: lastwaveSlideUp 0.25s var(--ease-fluent);
+  min-width: 440px;
+  max-width: 90vw;
+}
+
+@keyframes lastwaveSlideUp {
+  from { opacity: 0; transform: translate(-50%, 16px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.lastwave-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.lastwave-poster {
+  width: 32px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--win11-stroke);
+  flex-shrink: 0;
+}
+
+.lastwave-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lastwave-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lastwave-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--win11-text-secondary);
+  margin-top: 1px;
+}
+
+.lastwave-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--win11-status-green);
+}
+
+.lastwave-center {
+  display: flex;
+  align-items: center;
+}
+
+.lastwave-play-btn {
+  border-radius: 999px;
+  padding: 6px 16px;
+  font-size: 11.5px;
+}
+
+.lastwave-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   Page Containers, Directories & Stats Views
+   -------------------------------------------------------------------------- */
+.win11-page-container {
+  padding: 20px 28px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.win11-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--win11-stroke);
+  padding-bottom: 14px;
+}
+
+.win11-page-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--win11-text-primary);
+  letter-spacing: -0.2px;
+}
+
+.win11-page-subtitle {
+  font-size: 12px;
+  color: var(--win11-text-secondary);
+  margin-top: 2px;
+}
+
+.win11-dirs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.win11-dir-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--win11-surface);
+  border: 1px solid var(--win11-border);
+  border-radius: var(--win11-radius-card);
+  padding: 14px 18px;
+  transition: background 0.12s;
+}
+
+.win11-dir-card:hover {
+  background: var(--win11-surface-hover);
+  border-color: var(--win11-border-hover);
+}
+
+.win11-dir-path {
+  font-size: 13px;
+  font-weight: 650;
+  color: #fff;
+}
+
+.win11-dir-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--win11-status-green);
+  margin-top: 3px;
+  font-weight: 600;
+}
+
+.win11-dot-online {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--win11-status-green);
+}
+
+.win11-dir-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.win11-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.win11-stat-card {
+  background: var(--win11-surface);
+  border: 1px solid var(--win11-border);
+  border-radius: var(--win11-radius-card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.win11-stat-card-title {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  color: var(--win11-text-tertiary);
+}
+
+.win11-stat-card-number {
+  font-size: 24px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: -0.4px;
+}
+
+.win11-stat-card-sub {
+  font-size: 11px;
+  color: var(--win11-text-secondary);
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Toast */
+.toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 4000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.win11-toast {
+  background: #2b2b2b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid var(--win11-accent-primary);
+  border-radius: var(--win11-radius-control);
+  padding: 12px 16px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  min-width: 260px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Empty State */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  text-align: center;
+  gap: 16px;
+}
+
+.empty-radar {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-gamepad-icon {
+  width: 32px;
+  height: 32px;
+  fill: var(--win11-text-tertiary);
+}
+
+.empty-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: 0.2px;
+}
+
+.empty-subtext {
+  font-size: 12px;
+  color: var(--win11-text-secondary);
+  max-width: 440px;
+  line-height: 1.5;
+}
