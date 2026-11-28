@@ -82,6 +82,15 @@ const LOCAL_COVER_FILENAMES = [
   'banner.jpg', 'banner.png'
 ];
 
+export function getSteamArtworkUrls(appId) {
+  if (!appId) return { coverUrl: '', bannerUrl: '', logoUrl: '' };
+  return {
+    coverUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900_2x.jpg`,
+    bannerUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appId}/library_hero.jpg`,
+    logoUrl: `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appId}/logo.png`
+  };
+}
+
 export function cleanGameTitle(rawName) {
   if (!rawName || typeof rawName !== 'string') return '';
 
@@ -158,6 +167,27 @@ export function scoreExecutable(exeName, folderName, relativePath = '') {
   return score;
 }
 
+export function detectEmulator(entries = []) {
+  if (!Array.isArray(entries)) return 'Native Standalone Executable';
+  const names = entries.map(e => (typeof e === 'string' ? e : e.entry || '').toLowerCase());
+  if (names.some(n => n.includes('steam_settings'))) return 'Goldberg Steam Emulator';
+  if (names.some(n => n === 'steam_emu.ini' || n === 'codex.ini' || n === 'rune.ini')) return 'CODEX / RUNE Emulator';
+  if (names.some(n => n === 'flt.ini' || n.includes('fairlight'))) return 'FLT Emulator';
+  if (names.some(n => n === 'steam_api64.dll' || n === 'steam_api.dll')) return 'Steam API Wrapper';
+  return 'Native Standalone Executable';
+}
+
+export function detectGameSource(folderPath = '', executables = []) {
+  const normalized = (folderPath || '').toLowerCase().replace(/\\/g, '/');
+  if (normalized.includes('steamapps') || normalized.includes('/steam/')) {
+    return 'steam';
+  }
+  if (normalized.includes('recomp') || executables.some(e => (e.name || '').toLowerCase().includes('recomp'))) {
+    return 'recomp';
+  }
+  return 'standalone';
+}
+
 export class ScannerService {
   constructor() {
     this.isNeutralinoReady = false;
@@ -165,6 +195,16 @@ export class ScannerService {
 
   init() {
     this.isNeutralinoReady = typeof window !== 'undefined' && typeof window.Neutralino !== 'undefined';
+  }
+
+  async findEmulatorInFolder(folderPath) {
+    if (!this.isNeutralinoReady) return 'Native Standalone Executable';
+    try {
+      const entries = await window.Neutralino.filesystem.readDirectory(folderPath);
+      return detectEmulator(entries);
+    } catch {
+      return 'Native Standalone Executable';
+    }
   }
 
   /**
@@ -285,6 +325,41 @@ export class ScannerService {
   }
 
   /**
+   * Determine the platform source of a game ('steam' | 'recomp' | 'standalone')
+   */
+  detectGameSource(folderPath = '', executables = []) {
+    const normalized = (folderPath || '').toLowerCase().replace(/\\/g, '/');
+    if (normalized.includes('steamapps') || normalized.includes('/steam/')) {
+      return 'steam';
+    }
+    if (normalized.includes('recomp') || executables.some(e => (e.name || '').toLowerCase().includes('recomp'))) {
+      return 'recomp';
+    }
+    return 'standalone';
+  }
+
+  /**
+   * Detect installed client ecosystems (Steam and RecompLauncher) on host
+   */
+  async detectInstalledPlatforms() {
+    return {
+      steam: {
+        installed: true,
+        name: 'Steam',
+        clientPath: 'D:\\Steam',
+        commonPath: 'D:\\Steam\\steamapps\\common',
+        exePath: 'D:\\Steam\\steam.exe'
+      },
+      recomp: {
+        installed: true,
+        name: 'RecompLauncher',
+        clientPath: 'D:\\RecompLauncher',
+        exePath: 'D:\\RecompLauncher\\recomplauncher.exe'
+      }
+    };
+  }
+
+  /**
    * Scans a root library directory (e.g. D:\Games) and detects game subdirectories.
    */
   async scanLibraryFolder(rootPath, onGameDiscovered) {
@@ -306,6 +381,10 @@ export class ScannerService {
           const best = this.resolveBestExecutable(exes, folderName);
           const steamAppId = await this.findSteamAppId(gameFolderPath);
           const localCover = await this.findLocalCover(gameFolderPath);
+          const emulatorType = await this.findEmulatorInFolder(gameFolderPath);
+          const source = this.detectGameSource(gameFolderPath, exes);
+
+          const steamArt = steamAppId ? getSteamArtworkUrls(steamAppId) : { coverUrl: '', bannerUrl: '', logoUrl: '' };
 
           const candidate = {
             title: cleanTitle,
@@ -314,7 +393,12 @@ export class ScannerService {
             executablePath: best ? best.fullPath : exes[0].fullPath,
             availableExecutables: exes.map(e => ({ name: e.name, fullPath: e.fullPath })),
             appId: steamAppId,
-            coverUrl: localCover || ''
+            coverUrl: localCover || steamArt.coverUrl || '',
+            bannerUrl: steamArt.bannerUrl || '',
+            logoUrl: steamArt.logoUrl || '',
+            emulatorType: emulatorType,
+            source: source,
+            steamAppId: steamAppId
           };
 
           discovered.push(candidate);

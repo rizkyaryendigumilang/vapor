@@ -4,6 +4,9 @@ import {
   cleanGameTitle,
   isBlacklistedExecutable,
   scoreExecutable,
+  detectEmulator,
+  detectGameSource,
+  getSteamArtworkUrls,
   ScannerService
 } from '../resources/js/services/scanner.js';
 
@@ -65,5 +68,45 @@ describe('Executable Filtering & Scoring', () => {
     const best = scanner.resolveBestExecutable(candidateExes, 'Elden Ring [FitGirl Repack]');
     assert.ok(best);
     assert.equal(best.name, 'eldenring.exe');
+  });
+});
+
+describe('REA Emulator Detection', () => {
+  it('should detect Goldberg Steam Emulator', () => {
+    const entries = [{ entry: 'steam_settings', type: 'DIRECTORY' }, { entry: 'game.exe', type: 'FILE' }];
+    assert.equal(detectEmulator(entries), 'Goldberg Steam Emulator');
+  });
+
+  it('should detect CODEX or RUNE Emulator', () => {
+    const entries = [{ entry: 'steam_emu.ini', type: 'FILE' }];
+    assert.equal(detectEmulator(entries), 'CODEX / RUNE Emulator');
+  });
+
+  it('should detect FLT Emulator', () => {
+    const entries = [{ entry: 'flt.ini', type: 'FILE' }];
+    assert.equal(detectEmulator(entries), 'FLT Emulator');
+  });
+
+  it('should detect Steam API Wrapper DLL', () => {
+    const entries = [{ entry: 'steam_api64.dll', type: 'FILE' }];
+    assert.equal(detectEmulator(entries), 'Steam API Wrapper');
+  });
+
+  it('should detect DRM-Free / Native when no wrapper is found', () => {
+    const entries = [{ entry: 'game.exe', type: 'FILE' }];
+    assert.equal(detectEmulator(entries), 'Native Standalone Executable');
+  });
+
+  it('should detect game source platform (Steam, Recomp, Standalone)', () => {
+    assert.equal(detectGameSource('D:\\Steam\\steamapps\\common\\EA Sports FC 24'), 'steam');
+    assert.equal(detectGameSource('D:\\Games\\Recomp-Zelda', [{ name: 'zelda_recomp.exe' }]), 'recomp');
+    assert.equal(detectGameSource('D:\\Black Myth Wukong'), 'standalone');
+  });
+
+  it('should resolve official Steam artwork URLs from App ID', () => {
+    const art = getSteamArtworkUrls(1245620);
+    assert.equal(art.coverUrl, 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900_2x.jpg');
+    assert.equal(art.bannerUrl, 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/1245620/library_hero.jpg');
+    assert.equal(art.logoUrl, 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/1245620/logo.png');
   });
 });
