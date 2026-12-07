@@ -1,0 +1,287 @@
+name: Build & Release Desktop Apps (Windows, Linux, macOS)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Tag Versi (contoh: v1.4.1 — kosongkan untuk pakai versi package.json)'
+        required: false
+        default: ''
+        type: string
+      release_notes:
+        description: 'Catatan Kustom / Perbaikan Bug (Markdown, opsional)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Resolve Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.version_tag }}" ]; then
+            RAW="${{ github.event.inputs.version_tag }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RAW="${GITHUB_REF#refs/tags/}"
+          else
+            PKG_VER=$(node -p "require('./package.json').version")
+            RAW="v${PKG_VER}"
+          fi
+          CLEAN_VER="${RAW#v}"
+          TAG="v${CLEAN_VER}"
+          echo "version=${CLEAN_VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: ${TAG}"
+
+  build-windows:
+    name: Build Windows Installer (.exe + Portable .zip)
+    needs: prepare
+    runs-on: windows-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> src-tauri/target
+      - name: Run JS & Rust Tests
+        run: |
+          npm test
+          cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build Windows Native Binary (Rust Release)
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - name: Build Windows Setup Installer (.exe) & Portable (.zip)
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $stage = "dist\Vapor-Launcher-Rust-Win64"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "src-tauri\target\release\vapor-launcher.exe" "$stage\Vapor.exe" -Force
+          $wv2 = (Get-ChildItem "src-tauri\target\release\build" -Filter "WebView2Loader.dll" -Recurse | Where-Object { $_.FullName -like "*x64*" } | Select-Object -First 1).FullName
+          if ($wv2) { Copy-Item $wv2 "$stage\WebView2Loader.dll" -Force }
+
+          # Resolve Inno Setup 6 compiler (PATH or standard Windows runner install dir)
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+          if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { throw "Inno Setup 6 (ISCC.exe) not found on runner" }
+
+          # Compile Inno Setup 6 single-file Windows native installer (Full Install mode — no portable.flag)
+          & $iscc "/DMyAppVersion=$ver" "/Fvapor-launcher-v$ver-windows-x64-setup" "installer\vapor-setup.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # Add portable.flag AFTER installer compilation so Portable .zip uses ./data/ beside Vapor.exe
+          @(
+            "# Presence of this file enables Vapor Launcher Portable Mode."
+            "# Data, cached covers, and save backups are stored in ./data/ beside Vapor.exe."
+            "# Delete this file to switch back to standard OS AppData storage."
+          ) | Set-Content -Path "$stage\portable.flag" -Encoding UTF8
+
+          # Create Windows Portable zip
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\vapor-launcher-v$ver-windows-x64-portable.zip" -Force
+          Get-ChildItem dist -File | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            dist/vapor-launcher-v*-windows-x64-setup.exe
+            dist/vapor-launcher-v*-windows-x64-portable.zip
+
+  build-linux:
+    name: Build Linux Installers (.deb + .tar.gz)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> src-tauri/target
+      - name: Install Linux GTK & WebKit Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev pkg-config
+      - name: Run JS & Rust Tests
+        run: |
+          npm test
+          cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build Linux .deb & .tar.gz
+        run: bash installer/build-linux-deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            dist/vapor-launcher-v*-linux-x64.deb
+            dist/vapor-launcher-v*-linux-x64.tar.gz
+
+  build-macos:
+    name: Build macOS Universal Installer (.dmg)
+    needs: prepare
+    runs-on: macos-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> src-tauri/target
+      - name: Run JS & Rust Tests
+        run: |
+          npm test
+          cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Build macOS Universal .dmg (Apple Silicon + Intel)
+        run: bash installer/build-macos-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            dist/vapor-launcher-v*-macos-universal.dmg
+
+  publish-release:
+    name: Publish GitHub Release (Windows + Linux + macOS + SHA256SUMS)
+    needs: [prepare, build-windows, build-linux, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download All Platform Installers
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          sha256sum vapor-launcher-* | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Generate Release Notes & Auto-Changelog
+        id: notes
+        shell: bash
+        env:
+          CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VER: ${{ needs.prepare.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || git tag --sort=-v:refname | grep -v "^${TAG}$" | head -n 1 || true)
+          if [ -n "${PREV_TAG}" ]; then
+            RANGE="${PREV_TAG}..HEAD"
+          else
+            RANGE="-n 20"
+          fi
+
+          FEATS=$(git log ${RANGE} --pretty=format:"- %s (%h)" --grep="^feat" -i || true)
+          FIXES=$(git log ${RANGE} --pretty=format:"- %s (%h)" --grep="^fix" -i || true)
+          OTHERS=$(git log ${RANGE} --pretty=format:"- %s (%h)" --invert-grep --grep="^feat\|^fix\|^chore(release)" -i | head -n 15 || true)
+          export FEATS FIXES OTHERS
+
+          node -e '
+            const fs = require("fs");
+            const ver = process.env.VER;
+            const tag = process.env.TAG;
+            const repo = process.env.REPO;
+            const custom = (process.env.CUSTOM_NOTES || "").trim();
+            const feats = (process.env.FEATS || "").trim();
+            const fixes = (process.env.FIXES || "").trim();
+            const others = (process.env.OTHERS || "").trim();
+
+            const winSetup = `vapor-launcher-v${ver}-windows-x64-setup.exe`;
+            const winZip = `vapor-launcher-v${ver}-windows-x64-portable.zip`;
+            const linDeb = `vapor-launcher-v${ver}-linux-x64.deb`;
+            const linTar = `vapor-launcher-v${ver}-linux-x64.tar.gz`;
+            const macDmg = `vapor-launcher-v${ver}-macos-universal.dmg`;
+            const dl = (file, label) => `[${label}](https://github.com/${repo}/releases/download/${tag}/${file})`;
+
+            const fmtSize = (name) => {
+              const p = `release-assets/${name}`;
+              if (!fs.existsSync(p)) return "—";
+              const bytes = fs.statSync(p).size;
+              if (bytes < 1024) return "< 1 KB";
+              if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+              return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+            };
+
+            const lines = [
+              `## Vapor Launcher ${tag} (Native Rust + Tauri v2)`,
+              "",
+              "### Berkas Rilis & Unduhan Langsung",
+              "",
+              "| Platform | Berkas | Ukuran | Unduh Langsung | Keterangan |",
+              "| :--- | :--- | :---: | :--- | :--- |",
+              `| **Windows x64** | \`${winSetup}\` | ${fmtSize(winSetup)} | ${dl(winSetup, "Download Setup (.exe)")} | Full Installer Native (tanpa UAC Admin) |`,
+              `| **Windows x64** | \`${winZip}\` | ${fmtSize(winZip)} | ${dl(winZip, "Download Portable (.zip)")} | Mode Portable (\`portable.flag\` + \`./data/\`) |`,
+              `| **Linux x64** | \`${linDeb}\` | ${fmtSize(linDeb)} | ${dl(linDeb, "Download .deb")} | Debian / Ubuntu / Mint / Pop!_OS |`,
+              `| **Linux x64** | \`${linTar}\` | ${fmtSize(linTar)} | ${dl(linTar, "Download .tar.gz")} | Universal Tarball + \`install.sh\` (Arch / Fedora / SteamOS) |`,
+              `| **macOS Universal** | \`${macDmg}\` | ${fmtSize(macDmg)} | ${dl(macDmg, "Download .dmg")} | Apple Silicon (M1–M4) & Intel x64 |`,
+              `| **Checksum** | \`SHA256SUMS.txt\` | ${fmtSize("SHA256SUMS.txt")} | ${dl("SHA256SUMS.txt", "Download Checksum")} | Verifikasi integritas SHA-256 |`,
+              ""
+            ];
+
+            if (custom) lines.push("### Catatan Rilis", custom, "");
+            if (feats) lines.push("### Fitur Baru", feats, "");
+            if (fixes) lines.push("### Perbaikan Bug (Bug Fixes)", fixes, "");
+            if (others) lines.push("### Perubahan Lainnya", others, "");
+
+            lines.push(
+              "### Petunjuk Pemasangan",
+              `- **Windows (Full Install):** Unduh dan jalankan \`${winSetup}\`. Aplikasi terpasang otomatis ke \`%LOCALAPPDATA%\\\\VaporLauncher\` beserta shortcut Desktop & Start Menu (data tersimpan di \`%APPDATA%\\\\VaporLauncher\`).`,
+              `- **Windows (Portable):** Ekstrak \`${winZip}\` ke folder/USB mana saja lalu jalankan \`Vapor.exe\`. Berkas \`portable.flag\` di dalamnya otomatis menyimpan database, cache cover, dan backup save ke \`./data/\`.`,
+              `- **Linux (Ubuntu/Debian):** Jalankan \`sudo apt install ./${linDeb}\`.`,
+              `- **Linux (Distro Lain):** Ekstrak \`${linTar}\` lalu jalankan \`./install.sh\`.`,
+              `- **macOS:** Buka \`${macDmg}\` lalu seret **Vapor Launcher** ke folder **Applications**. Jika muncul peringatan aplikasi unsigned, jalankan sekali di Terminal:`,
+              "```bash",
+              "xattr -cr \"/Applications/Vapor Launcher.app\"",
+              "```"
+            );
+
+            fs.writeFileSync("release-body.md", lines.join("\n") + "\n", "utf8");
+          '
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Vapor Launcher ${{ needs.prepare.outputs.tag }}
+          body_path: release-body.md
+          make_latest: true
+          files: release-assets/*

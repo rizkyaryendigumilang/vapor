@@ -1,0 +1,11 @@
+# Build & runtime outputs
+/dist
+/src-tauri/target
+/src-tauri/gen
+node_modules
+.storage
+*.log
+
+# Local developer overrides & scratch logs
+.cargo/config.toml
+.scratch/

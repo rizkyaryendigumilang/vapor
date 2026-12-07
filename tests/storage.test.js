@@ -1,7 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../resources/js/models/game.js';
-import { StorageService } from '../resources/js/services/storage.js';
+import { StorageService, matchesHotkey } from '../resources/js/services/storage.js';
 
 describe('Game Model', () => {
   it('should initialize with defaults and generate an id', () => {
@@ -28,11 +28,15 @@ describe('Game Model', () => {
     const game = new Game({
       title: 'Hades II',
       folderPath: 'D:\\Games\\Hades II',
-      executablePath: 'D:\\Games\\Hades II\\Hades2.exe'
+      executablePath: 'D:\\Games\\Hades II\\Hades2.exe',
+      source: 'steam',
+      steamAppId: 1145350
     });
     const json = game.toJSON();
     assert.equal(json.title, 'Hades II');
     assert.equal(json.executablePath, 'D:\\Games\\Hades II\\Hades2.exe');
+    assert.equal(json.source, 'steam');
+    assert.equal(json.steamAppId, 1145350);
   });
 });
 
@@ -42,6 +46,9 @@ describe('StorageService', () => {
   beforeEach(async () => {
     storage = new StorageService();
     await storage.init();
+    for (const g of storage.getAllGames()) {
+      await storage.deleteGame(g.id);
+    }
   });
 
   it('should add, retrieve, and delete games', async () => {
@@ -87,5 +94,112 @@ describe('StorageService', () => {
 
     await storage.removeLibraryFolder('D:\\Games');
     assert.deepEqual(storage.getSettings().libraryFolders, ['E:\\Repacks']);
+  });
+
+  it('should deduplicate games saved with trailing or double slashes', async () => {
+    const game1 = await storage.saveGame({
+      title: 'Black Myth Wukong',
+      folderPath: 'D:\\Black Myth Wukong',
+      executablePath: 'D:\\Black Myth Wukong\\b1.exe'
+    });
+    assert.equal(storage.getAllGames().length, 1);
+
+    // Save same game with double backslash or trailing slash
+    const game2 = await storage.saveGame({
+      title: 'Black Myth Wukong',
+      folderPath: 'D:\\\\Black Myth Wukong\\',
+      executablePath: 'D:\\\\Black Myth Wukong\\\\b1.exe',
+      appId: 2358720
+    });
+
+    assert.equal(storage.getAllGames().length, 1);
+    assert.equal(game2.id, game1.id);
+    assert.equal(storage.getGameById(game1.id).appId, 2358720);
+  });
+
+  it('should deduplicate drive root folders like D: and D:\\ and renamed game folders by canonical title', async () => {
+    await storage.saveSettings({ libraryFolders: [] });
+    await storage.addLibraryFolder('D:');
+    await storage.addLibraryFolder('D:\\');
+    await storage.addLibraryFolder('d:/');
+    assert.deepEqual(storage.getSettings().libraryFolders, ['D:\\']);
+
+    const zeldaOld = await storage.saveGame({
+      title: 'Legend of Zelda Ocarina of Time',
+      folderPath: 'E:\\Legend-of-Zelda-Ocarina-of-Time',
+      executablePath: 'E:\\Legend-of-Zelda-Ocarina-of-Time\\old.exe'
+    });
+    const zeldaNew = await storage.saveGame({
+      title: 'Legend of Zelda Ocarina of Time',
+      folderPath: 'E:\\Legend of Zelda Ocarina of Time',
+      executablePath: 'E:\\Legend of Zelda Ocarina of Time\\lichii.exe',
+      recompAppId: 'nx2navi'
+    });
+
+    assert.equal(storage.getAllGames().length, 1);
+    assert.equal(zeldaNew.id, zeldaOld.id);
+    assert.equal(storage.getGameById(zeldaOld.id).folderPath, 'E:\\Legend of Zelda Ocarina of Time');
+    assert.equal(storage.getGameById(zeldaOld.id).recompAppId, 'nx2navi');
+  });
+
+  it('should persist global launcher args, priority, and notification preferences', async () => {
+    await storage.saveSettings({
+      globalLaunchArgs: '-novid -nointro',
+      defaultPriority: 'High',
+      notifications: { launchBanner: false, playtimeMilestones: true, lowBattery: true, chime: false }
+    });
+    const s = storage.getSettings();
+    assert.equal(s.globalLaunchArgs, '-novid -nointro');
+    assert.equal(s.defaultPriority, 'High');
+    assert.equal(s.notifications.launchBanner, false);
+    assert.equal(s.notifications.chime, false);
+  });
+
+  it('should match custom keyboard shortcut combos accurately via matchesHotkey', () => {
+    assert.equal(matchesHotkey({ ctrlKey: true, key: 'k' }, 'Ctrl+K'), true);
+    assert.equal(matchesHotkey({ ctrlKey: true, shiftKey: true, key: 'k' }, 'Ctrl+K'), false);
+    assert.equal(matchesHotkey({ altKey: true, code: 'Space', key: ' ' }, 'Alt+Space'), true);
+    assert.equal(matchesHotkey({ key: 'F5' }, 'F5'), true);
+    assert.equal(matchesHotkey({ ctrlKey: true, key: 'F5' }, 'F5'), false);
+  });
+
+  it('should strip raster base64 covers on persist, sync Game fields, and deep-merge partial settings', async () => {
+    const hugeLogs = Array.from({ length: 70 }, (_, i) => ({ id: `log_${i}` }));
+    const g = await storage.saveGame({
+      title: 'Schema Hardened Game',
+      folderPath: 'D:\\Games\\Hardened',
+      executablePath: 'D:\\Games\\Hardened\\game.exe',
+      steamAppId: 1245620,
+      sourcePlatform: 'steam',
+      remoteCoverUrl: 'https://shared.steamstatic.com/cover.jpg',
+      coverUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      localCoverPath: 'D:\\Games\\Hardened\\cover.jpg',
+      savePath: 'C:\\Saves\\Hardened',
+      performanceLogs: hugeLogs
+    });
+
+    assert.equal(g.appId, 1245620);
+    assert.equal(g.steamAppId, 1245620);
+    assert.equal(g.source, 'steam');
+    assert.equal(g.sourcePlatform, 'steam');
+    assert.equal(g.savePath, 'C:\\Saves\\Hardened');
+    assert.equal(g.performanceLogs.length, 50);
+
+    // Reload into a fresh StorageService instance and verify zero base64 was persisted
+    const fresh = new StorageService();
+    await fresh.loadGames();
+    const reloaded = fresh.getGameById(g.id);
+    assert.equal(reloaded.coverUrl, 'https://shared.steamstatic.com/cover.jpg');
+    assert.equal(reloaded.localCoverPath, 'D:\\Games\\Hardened\\cover.jpg');
+    assert.equal(reloaded.savePath, 'C:\\Saves\\Hardened');
+
+    // Deep-merge partial nested settings without losing other defaults
+    await storage.saveSettings({ notifications: { launchBanner: true }, hotkeys: { rescan: 'F6' } });
+    await storage.saveSettings({ notifications: { chime: false } });
+    const s = storage.getSettings();
+    assert.equal(s.hotkeys.rescan, 'F6');
+    assert.equal(s.hotkeys.commandPalette, 'Ctrl+K');
+    assert.equal(s.notifications.chime, false);
+    assert.equal(s.notifications.launchBanner, true);
   });
 });

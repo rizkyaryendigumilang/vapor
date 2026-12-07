@@ -3,139 +3,192 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Vapor Launcher - Ultra-lightweight offline Windows game launcher with Steam and Recomp Switch artwork integration.">
   <title>Vapor - Windows Game Launcher</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="stylesheet" href="/styles/steam-theme.css">
 </head>
 <body>
   <div id="app">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
     <!-- Collapse Launcher Style Dynamic Ambient Full-Window Backdrop -->
-    <div id="app-dynamic-backdrop" class="app-ambient-backdrop"></div>
-    <div class="app-backdrop-overlay"></div>
+    <div id="app-dynamic-backdrop" class="app-ambient-backdrop" aria-hidden="true"></div>
+    <div class="app-backdrop-overlay" aria-hidden="true"></div>
+    <!-- Taste-Skill Fixed Micro-Grain Overlay (pointer-events: none, zero scroll repaint) -->
+    <div class="app-grain-overlay" aria-hidden="true"></div>
 
     <!-- Windows 11 Fluent Titlebar -->
     <header class="win11-titlebar">
       <div class="titlebar-left">
+        <button type="button" class="win11-icon-btn" id="btn-toggle-nav" title="Toggle Navigation Pane (Ctrl + B)" aria-label="Toggle navigation pane">
+          <svg class="icon-16" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>
+          </svg>
+        </button>
         <div class="win11-brand" id="brand-home" title="Vapor Launcher">
-          <img class="win11-logo" src="/icons/fluent_logo.png" onerror="this.src='/icons/appIcon.png'" alt="Fluent Logo" />
+          <div class="win11-brand-emblem">
+            <img class="win11-brand-logo-img" src="/icons/appIcon.png" alt="Vapor Launcher Logo" />
+          </div>
           <span class="win11-app-title">VAPOR</span>
         </div>
       </div>
 
       <div class="titlebar-center">
         <!-- Wox Spotlight Quick Search Trigger -->
-        <div class="win11-search-box" id="titlebar-search-box" title="Open Command Palette (Ctrl + K)">
-          <svg class="search-icon-fluent" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-          </svg>
-          <input type="text" id="game-search" class="win11-search-input" placeholder="Search installed games (Ctrl + K)..." />
+        <div class="win11-search-box" id="titlebar-search-box" title="Search library (Ctrl + K)">
+          <img class="titlebar-wox-icon" src="/icons/wox_logo.png" alt="Wox Quick Search" />
+          <input type="text" id="game-search" class="win11-search-input" placeholder="Search installed games (Ctrl + K)..." aria-label="Search installed games" />
+          <button type="button" id="btn-search-clear" class="search-clear-btn is-hidden" title="Clear search" aria-label="Clear search">
+            <svg viewBox="0 0 10 10" class="icon-8-stroke" aria-hidden="true"><path d="M1 1l8 8m0-8L1 9"/></svg>
+          </button>
           <span class="search-shortcut-badge">Ctrl + K</span>
         </div>
       </div>
 
       <div class="titlebar-right">
-        <button class="win11-btn-primary" id="btn-top-add">
+        <button type="button" class="win11-btn-primary" id="btn-top-add">
           <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
           </svg>
           <span>Add Game</span>
         </button>
-        <button class="win11-btn-standard" id="btn-settings" title="Settings">
+        <button type="button" class="win11-btn-standard" id="btn-settings" title="Settings" aria-label="Open Settings">
           <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
           </svg>
         </button>
+
+        <!-- Windows 11 Native Caption Controls -->
+        <div class="win11-caption-buttons">
+          <button type="button" class="win11-caption-btn" id="btn-win-minimize" title="Minimize" aria-label="Minimize window">
+            <svg viewBox="0 0 10 1" class="icon-10-min" aria-hidden="true"><rect width="10" height="1"/></svg>
+          </button>
+          <button type="button" class="win11-caption-btn" id="btn-win-maximize" title="Maximize" aria-label="Maximize window">
+            <svg viewBox="0 0 10 10" class="icon-10-stroke" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9"/></svg>
+          </button>
+          <button type="button" class="win11-caption-btn close" id="btn-win-close" title="Close" aria-label="Close window">
+            <svg viewBox="0 0 10 10" class="icon-10-stroke" aria-hidden="true"><path d="M1 1l8 8m0-8L1 9"/></svg>
+          </button>
+        </div>
       </div>
     </header>
 
     <!-- Workspace: Windows 11 NavigationView Pane + Main ScaffoldPage -->
     <div class="win11-workspace">
-      <!-- Left Navigation Pane -->
-      <aside class="win11-nav-pane">
-        <div class="nav-header-label">Main</div>
+      <!-- Left Navigation Pane (Semantic nav + button controls) -->
+      <aside class="win11-nav-pane" aria-label="Sidebar">
+        <nav class="win11-nav-list" aria-label="Primary Navigation">
+          <div class="win11-nav-indicator" id="nav-selection-indicator" aria-hidden="true"></div>
+          <button type="button" class="win11-nav-item active" id="nav-pane-library" aria-current="page">
+            <svg class="nav-item-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/>
+            </svg>
+            <span>Library</span>
+          </button>
 
-        <div class="win11-nav-item active" id="nav-pane-library">
-          <svg class="nav-item-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/>
-          </svg>
-          <span>Library</span>
-        </div>
+          <button type="button" class="win11-nav-item" id="nav-pane-directories">
+            <svg class="nav-item-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+            </svg>
+            <span>Directories</span>
+          </button>
 
-        <div class="win11-nav-item" id="nav-pane-directories">
-          <svg class="nav-item-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-          </svg>
-          <span>Directories</span>
-        </div>
+          <button type="button" class="win11-nav-item" id="nav-pane-stats">
+            <svg class="nav-item-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/>
+            </svg>
+            <span>Activity</span>
+          </button>
+        </nav>
 
-        <div class="win11-nav-item" id="nav-pane-stats">
-          <svg class="nav-item-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/>
-          </svg>
-          <span>Activity</span>
-        </div>
-
-        <!-- Collapse Launcher Quick Games Switcher Strip -->
-        <div class="nav-header-label" id="nav-games-header" style="display: none; margin-top: 12px;">Installed</div>
+        <!-- Quick Games Switcher Strip -->
+        <div class="nav-header-label is-hidden" id="nav-games-header">Installed</div>
         <div class="nav-quick-games" id="nav-quick-games"></div>
 
         <div class="nav-pane-spacer"></div>
 
-        <div class="nav-header-label">System</div>
-        <div class="win11-nav-item" id="nav-pane-settings-btn">
+        <button type="button" class="win11-nav-item" id="nav-pane-theme-btn" title="Toggle Light / Dark Mode (Ctrl + D)">
+          <svg class="nav-item-icon" id="nav-pane-theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/>
+          </svg>
+          <span id="nav-pane-theme-label">Dark Mode</span>
+        </button>
+        <button type="button" class="win11-nav-item" id="nav-pane-settings-btn" title="Settings & Preferences (Ctrl + ,)">
           <svg class="nav-item-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
           </svg>
           <span>Preferences</span>
-        </div>
+        </button>
       </aside>
 
       <!-- Main Scaffold Page -->
       <main class="win11-content-page" id="main-scaffold-page">
-        <!-- CommandBar / Filters -->
+        <!-- CommandBar / Minimalist Filter Strip -->
         <div class="win11-command-bar" id="command-bar-container">
           <div class="command-bar-left">
-            <button class="win11-pivot-button active" id="pivot-all">All Titles</button>
-            <button class="win11-pivot-button" id="pivot-favorites">Favorites</button>
-            <button class="win11-pivot-button" id="pivot-recent">Recent</button>
+            <button type="button" class="win11-pivot-button active" id="pivot-all">All Titles</button>
+            <button type="button" class="win11-pivot-button" id="pivot-favorites">Favorites</button>
+            <button type="button" class="win11-pivot-button" id="pivot-recent">Recent</button>
           </div>
 
           <div class="command-bar-right">
-            <button class="win11-btn-standard" id="btn-quick-rescan" title="Rescan folders for new games">
+            <!-- Sort Selector -->
+            <div class="win11-sort-control" title="Sort Titles">
+              <svg class="win11-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/>
+              </svg>
+              <select id="select-sort-by" class="win11-select-compact" aria-label="Sort library">
+                <option value="title_asc">Title (A-Z)</option>
+                <option value="title_desc">Title (Z-A)</option>
+                <option value="playtime_desc">Most Played</option>
+                <option value="recent_desc">Recently Played</option>
+                <option value="release_desc">Release Date</option>
+              </select>
+            </div>
+
+            <!-- Rescan Library -->
+            <button type="button" class="win11-btn-standard win11-btn-compact" id="btn-quick-rescan" title="Rescan folders (Ctrl+R / F5)">
               <svg class="win11-btn-icon" id="rescan-spin-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
               </svg>
               <span>Rescan</span>
             </button>
-
-            <button class="win11-btn-standard" id="btn-toggle-view" title="Toggle Grid / List View">
-              <span id="view-toggle-label">Cards</span>
-            </button>
           </div>
         </div>
 
         <!-- Dynamic Main Content (Grid, Detail, Directories, or Stats) -->
-        <div id="main-content" style="flex: 1; display: flex; flex-direction: column;">
+        <div id="main-content" class="main-content-host">
           <!-- Populated dynamically -->
         </div>
       </main>
     </div>
 
     <!-- LastWave Floating Bottom Status / Hub Bar -->
-    <div id="lastwave-floating-bar" class="lastwave-bar" style="display: none;">
+    <div id="lastwave-floating-bar" class="lastwave-bar is-hidden">
       <div class="lastwave-left">
-        <img class="lastwave-poster" id="lastwave-poster" src="/icons/fluent_logo.png" alt="Cover" />
+        <img class="lastwave-poster" id="lastwave-poster" src="/icons/fluent_ui_logo.png" alt="Active game cover" />
         <div class="lastwave-info">
-          <div class="lastwave-title" id="lastwave-title">Elden Ring</div>
+          <div class="lastwave-title" id="lastwave-title">Active Session</div>
           <div class="lastwave-sub">
-            <span class="lastwave-pulse-dot"></span>
-            <span id="lastwave-timer">Running 00:00:00</span>
+            <img class="lastwave-brand-badge" src="/icons/lastwave_logo.png" alt="LastWave Telemetry" />
+            <span class="lastwave-pulse-dot" aria-hidden="true"></span>
+            <span id="lastwave-timer" class="tabular-num">Running 00:00:00</span>
+            <div class="lastwave-visualizer" id="lastwave-visualizer" aria-hidden="true">
+              <span class="lastwave-bar-col bar-1"></span>
+              <span class="lastwave-bar-col bar-2"></span>
+              <span class="lastwave-bar-col bar-3"></span>
+              <span class="lastwave-bar-col bar-4"></span>
+              <span class="lastwave-bar-col bar-5"></span>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="lastwave-center">
-        <button class="win11-btn-danger lastwave-play-btn" id="lastwave-stop-btn">
-          <svg style="width: 12px; height: 12px; fill: currentColor;" viewBox="0 0 24 24" aria-hidden="true">
+        <button type="button" class="win11-btn-danger lastwave-play-btn" id="lastwave-stop-btn">
+          <svg class="icon-12" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 6h12v12H6z"/>
           </svg>
           <span id="lastwave-btn-text">Stop</span>
@@ -143,13 +196,13 @@
       </div>
 
       <div class="lastwave-right">
-        <button class="win11-btn-standard" id="lastwave-folder-btn" title="Open Game Folder">
+        <button type="button" class="win11-btn-standard" id="lastwave-folder-btn" title="Open Game Folder">
           <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/>
           </svg>
           <span>Files</span>
         </button>
-        <button class="win11-btn-standard" id="lastwave-hub-btn" title="Go to Game Hub">
+        <button type="button" class="win11-btn-standard" id="lastwave-hub-btn" title="Go to Game Hub">
           <span>Hub</span>
           <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/>
@@ -165,10 +218,13 @@
     <div id="modal-container"></div>
 
     <!-- Toast Notifications -->
-    <div class="toast-container" id="toast-container"></div>
+    <div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
+
+    <!-- Fluent Context Menu Container -->
+    <div id="context-menu-container"></div>
   </div>
 
-  <script src="/js/neutralino.js"></script>
+  <script src="/js/tauri-bridge.js"></script>
   <script type="module" src="/js/main.js"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ import {
   detectEmulator,
   detectGameSource,
   getSteamArtworkUrls,
+  parseAppIdFromContent,
   ScannerService
 } from '../resources/js/services/scanner.js';
 
@@ -19,6 +20,8 @@ describe('Scanner Title Sanitation', () => {
     assert.equal(cleanGameTitle('God.of.War.Ragnarok.Build.15423142.MULTi14-RUNE'), 'God of War Ragnarok');
     assert.equal(cleanGameTitle('Spider-Man 2 v1.5.0 Portable'), 'Spider-Man 2');
     assert.equal(cleanGameTitle('Resident Evil 4 Remake - EMPRESS'), 'Resident Evil 4 Remake');
+    assert.equal(cleanGameTitle('Legend-of-Zelda-Ocarina-of-Time'), 'Legend of Zelda Ocarina of Time');
+    assert.equal(cleanGameTitle('Mario-Kart-World-Switch-2'), 'Mario Kart World Switch 2');
   });
 
   it('should handle clean titles without mangling them', () => {
@@ -105,8 +108,47 @@ describe('REA Emulator Detection', () => {
 
   it('should resolve official Steam artwork URLs from App ID', () => {
     const art = getSteamArtworkUrls(1245620);
-    assert.equal(art.coverUrl, 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900_2x.jpg');
-    assert.equal(art.bannerUrl, 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/1245620/library_hero.jpg');
-    assert.equal(art.logoUrl, 'https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/1245620/logo.png');
+    assert.equal(art.coverUrl, 'https://shared.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900_2x.jpg');
+    assert.equal(art.bannerUrl, 'https://shared.steamstatic.com/store_item_assets/steam/apps/1245620/library_hero.jpg');
+    assert.equal(art.logoUrl, 'https://shared.steamstatic.com/store_item_assets/steam/apps/1245620/logo.png');
+  });
+
+  it('should parse Steam App ID from various emulator and text files', () => {
+    // 1. Plain steam_appid.txt
+    assert.equal(parseAppIdFromContent('1245620'), 1245620);
+    assert.equal(parseAppIdFromContent('  2215430 \n'), 2215430);
+
+    // 2. CODEX / RUNE steam_emu.ini
+    const steamEmuIni = `
+      [Settings]
+      AppId = 1888930
+      API = 4.25.0
+      PlayerName = Player
+    `;
+    assert.equal(parseAppIdFromContent(steamEmuIni), 1888930);
+
+    // 3. FLT flt.ini
+    const fltIni = `
+      [Game]
+      AppId=2358720
+      UserName=FLT
+    `;
+    assert.equal(parseAppIdFromContent(fltIni), 2358720);
+
+    // 4. JSON format
+    assert.equal(parseAppIdFromContent('{"appid": 448510}'), 448510);
+  });
+
+  it('should scan library folder and discover candidate game via scanLibraryFolder', async () => {
+    const scanner = new ScannerService();
+    const discovered = [];
+    const games = await scanner.scanLibraryFolder('D:\\Games\\Elden Ring [FitGirl Repack]', (g) => {
+      discovered.push(g);
+    });
+
+    assert.ok(games.length > 0);
+    assert.equal(discovered.length, 1);
+    assert.equal(discovered[0].title, 'Elden Ring');
+    assert.equal(discovered[0].folderPath, 'D:\\Games\\Elden Ring [FitGirl Repack]');
   });
 });

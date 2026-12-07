@@ -4,35 +4,50 @@
  * Ultra-lightweight native offline launcher with zero dead buttons.
  */
 
-import { storageService } from './services/storage.js';
+import { storageService, DEFAULT_HOTKEYS, matchesHotkey } from './services/storage.js';
 import { scannerService } from './services/scanner.js';
 import { launcherService } from './services/launcher.js';
 import { metadataService } from './services/metadata.js';
 import { authService, ROLES, PERMISSIONS } from './services/auth.js';
 import { i18n } from './services/i18n.js';
+import { themeService } from './services/theme.js';
+import { performanceService } from './services/performance.js';
 
 import { GridViewComponent } from './components/grid-view.js';
 import { DetailViewComponent } from './components/detail-view.js';
 import { ModalsComponent } from './components/modals.js';
 import { CommandPaletteComponent } from './components/command-palette.js';
+import { DirectoriesViewComponent } from './components/directories-view.js';
+import { ActivityViewComponent } from './components/activity-view.js';
+import { gamepadNavigator } from './utils/gamepad-nav.js';
 
 class VaporApp {
   constructor() {
     this.currentView = 'library'; // 'library' | 'detail' | 'directories' | 'stats'
     this.selectedGame = null;
     this.currentFilter = 'all'; // 'all' | 'favorites' | 'recent'
-    this.viewMode = 'grid'; // 'grid' | 'list'
+    this.platformFilter = 'all'; // 'all' | 'steam' | 'recomp' | 'standalone'
+    try {
+      this.viewMode = (typeof localStorage !== 'undefined' && localStorage.getItem('vapor_view_mode')) || 'grid';
+    } catch {
+      this.viewMode = 'grid'; // 'grid' | 'list'
+    }
     this.cardSize = 'medium'; // 'small' | 'medium' | 'large'
     this.sortBy = 'title_asc'; // 'title_asc' | 'title_desc' | 'playtime_desc' | 'recent_desc' | 'release_desc'
     this.searchQuery = '';
     this.activeRunningGame = null;
+    this.storageService = storageService;
+    this.launcherService = launcherService;
+    this.scannerService = scannerService;
+    this.authService = authService;
+    this.performanceService = performanceService;
   }
 
   async init() {
     console.log('Initializing Vapor Launcher (Wox & LastWave Systems)...');
 
-    // Initialize Neutralino native engine if running under Neutralino runtime
-    if (typeof window !== 'undefined' && typeof window.Neutralino !== 'undefined') {
+    // Initialize Neutralino native engine if running under active Neutralino runtime
+    if (typeof window !== 'undefined' && typeof window.Neutralino !== 'undefined' && Boolean(window.NL_PORT) && Boolean(window.NL_TOKEN)) {
       try {
         window.Neutralino.init();
         window.Neutralino.events.on('windowClose', () => {
@@ -50,12 +65,13 @@ class VaporApp {
     scannerService.init();
     launcherService.init();
     metadataService.init();
+    performanceService.init();
+    gamepadNavigator.init();
 
     const settings = storageService.getSettings();
     i18n.init(settings.language || 'en');
-    if (settings.themeAccent && settings.themeAccent !== 'cyan') {
-      document.body.className = `theme-${settings.themeAccent}`;
-    }
+    themeService.init(settings);
+    this.updateThemeNavUi(themeService.currentMode);
     i18n.onChange(() => {
       this.updateStaticTexts();
     });
@@ -72,6 +88,23 @@ class VaporApp {
         }
       }
     });
+
+    // Provide friendly fallback when attempting to launch titles not physically present
+    launcherService.onLaunchError = async (game, exePath, err) => {
+      const choice = await this.modals.showConfirmDialog({
+        title: 'Game Executable Not Found',
+        message: `The executable for "${game.title}" was not found at:\n${exePath}`,
+        subtext: 'Choose "Simulate Session" to test playtime tracking and the LastWave bar, or "Manage Game" to point to the correct executable.',
+        confirmText: 'Simulate Session',
+        cancelText: 'Manage Game',
+        isDestructive: false
+      });
+      if (choice) {
+        launcherService.launchSimulatedSession(game);
+      } else {
+        this.modals.showManageGameModal(game);
+      }
+    };
 
     this.commandPalette = new CommandPaletteComponent({
       containerId: 'wox-palette-container',
@@ -96,11 +129,11 @@ class VaporApp {
         } else if (actionId === 'recomp') {
           await launcherService.launchRecompClient();
         } else if (actionId === 'scan-steam') {
-          await storageService.addLibraryFolder('D:\\Steam\\steamapps\\common');
+          const detected = await scannerService.detectInstalledPlatforms();
+          await storageService.addLibraryFolder(detected.steam.commonPath);
           await this.rescanAllDirectories(true);
         } else if (actionId === 'scan-d') {
-          await storageService.addLibraryFolder('D:\\');
-          await this.rescanAllDirectories(true);
+          this.modals.showAddGameModal();
         } else if (actionId === 'saves') {
           const games = storageService.getAllGames();
           const target = this.selectedGame || games[0];
@@ -119,6 +152,22 @@ class VaporApp {
           this.modals.showRoleSwitchModal();
         } else if (actionId === 'settings') {
           this.modals.showSettingsModal();
+        } else if (actionId === 'theme') {
+          const nextMode = themeService.toggleMode();
+          await storageService.saveSettings({ themeMode: nextMode });
+          this.updateThemeNavUi(nextMode);
+          this.modals.showToast('Color Mode', nextMode === 'light' ? 'Switched to Light Mode.' : 'Switched to Dark Mode.');
+        } else if (actionId === 'perf') {
+          const games = storageService.getAllGames();
+          const target = this.selectedGame || games[0];
+          if (target) {
+            this.detailView.activeTab = 'tuning';
+            this.showGameDetail(target);
+          } else {
+            this.modals.showSettingsModal('diagnostics');
+          }
+        } else if (actionId === 'diagnostics') {
+          this.modals.showSettingsModal('diagnostics');
         }
       }
     });
@@ -146,7 +195,23 @@ class VaporApp {
       containerId: 'main-content',
       onBack: () => this.showLibraryGrid(),
       onManageGame: (game) => this.modals.showManageGameModal(game),
-      onEditArtwork: (game) => this.modals.showEditArtworkModal(game)
+      onEditArtwork: (game) => this.modals.showEditArtworkModal(game),
+      onConfirm: (options) => this.modals.showConfirmDialog(options),
+      showToast: (title, msg) => this.modals.showToast(title, msg)
+    });
+
+    this.directoriesView = new DirectoriesViewComponent({
+      containerId: 'main-content',
+      onAddFolder: () => this.modals.showAddGameModal(),
+      onOpenGame: (game) => this.showGameDetail(game),
+      onRescanAll: (showToasts) => this.rescanAllDirectories(showToasts),
+      onConfirm: (options) => this.modals.showConfirmDialog(options),
+      showToast: (title, msg) => this.modals.showToast(title, msg)
+    });
+
+    this.activityView = new ActivityViewComponent({
+      containerId: 'main-content',
+      onOpenGame: (game) => this.showGameDetail(game)
     });
 
     // Listen to game process changes to refresh UI & LastWave floating bar
@@ -172,6 +237,12 @@ class VaporApp {
     // Initial render
     this.renderQuickGameStrip();
     this.showLibraryGrid();
+    setTimeout(() => {
+      this.updateNavIndicator(document.getElementById('nav-pane-library'));
+    }, 60);
+
+    // Background auto-enrichment for any titles missing official Steam artwork
+    this.enrichMissingArtworkInBackground();
 
     // Auto-scan on startup if enabled
     if (settings.autoScanOnStartup && settings.libraryFolders && settings.libraryFolders.length > 0) {
@@ -202,6 +273,13 @@ class VaporApp {
     });
 
     btnWinClose?.addEventListener('click', async () => {
+      const closeToTray = storageService.getSettings()?.closeToTray !== false;
+      if (closeToTray && typeof window !== 'undefined' && window.VaporNative?.hideWindow) {
+        try {
+          await window.VaporNative.hideWindow();
+          return;
+        } catch {}
+      }
       if (typeof window !== 'undefined' && window.Neutralino?.app) {
         try { await window.Neutralino.app.exit(); } catch { window.close(); }
       } else {
@@ -228,14 +306,36 @@ class VaporApp {
       this.modals.showRoleSwitchModal();
     });
 
+    // Theme Mode Toggle (Bottom Nav Rail and Titlebar fallback)
+    const triggerThemeToggle = async () => {
+      const nextMode = themeService.toggleMode();
+      await storageService.saveSettings({ themeMode: nextMode });
+      this.updateThemeNavUi(nextMode);
+      this.modals.showToast('Color Mode', nextMode === 'light' ? 'Switched to Light Mode.' : 'Switched to Dark Mode.');
+    };
+
+    const navThemeBtn = document.getElementById('nav-pane-theme-btn');
+    navThemeBtn?.addEventListener('click', triggerThemeToggle);
+
+    const btnThemeToggle = document.getElementById('btn-theme-toggle');
+    btnThemeToggle?.addEventListener('click', triggerThemeToggle);
+    this._triggerThemeToggle = triggerThemeToggle;
+
     // 1. Navigation Pane Toggle (Hamburger & Keybinding)
     const btnToggleNav = document.getElementById('btn-toggle-nav');
     const navPane = document.querySelector('.win11-nav-pane');
     if (btnToggleNav && navPane) {
       btnToggleNav.addEventListener('click', () => {
         navPane.classList.toggle('collapsed');
+        setTimeout(() => {
+          this.updateNavIndicator(document.querySelector('.win11-nav-item.active'));
+        }, 120);
       });
     }
+
+    window.addEventListener('resize', () => {
+      this.updateNavIndicator(document.querySelector('.win11-nav-item.active'));
+    });
 
     // Titlebar Brand & Navigation Pane Items
     const brandHome = document.getElementById('brand-home');
@@ -307,44 +407,71 @@ class VaporApp {
       });
     }
 
-    // Global Keybindings (Wox, LastWave & REA Interaction Standards)
+    // Global Keybindings (respects custom Settings -> Shortcuts with defaults)
     window.addEventListener('keydown', (e) => {
-      const isInputActive = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+      const isInputActive = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+      const hotkeys = { ...DEFAULT_HOTKEYS, ...(storageService.getSettings()?.hotkeys || {}) };
+      const hasModifier = e.ctrlKey || e.altKey || e.metaKey || /^F\d{1,2}$/i.test(e.key || '');
+      const canTrigger = !isInputActive || hasModifier;
 
-      // Ctrl+B toggles Navigation Pane collapse
-      if (e.ctrlKey && e.key.toLowerCase() === 'b') {
+      if (canTrigger && matchesHotkey(e, hotkeys.toggleSidebar)) {
         e.preventDefault();
         const nav = document.querySelector('.win11-nav-pane');
         if (nav) nav.classList.toggle('collapsed');
         return;
       }
 
-      // Ctrl+K or Ctrl+Space or Alt+Space triggers Wox Command Palette
-      if ((e.ctrlKey && e.key.toLowerCase() === 'k') || 
-          (e.ctrlKey && e.code === 'Space') || 
-          (e.altKey && e.code === 'Space')) {
+      if (canTrigger && matchesHotkey(e, hotkeys.toggleTheme)) {
+        e.preventDefault();
+        if (this._triggerThemeToggle) {
+          this._triggerThemeToggle();
+        } else {
+          const nextMode = themeService.toggleMode();
+          storageService.saveSettings({ themeMode: nextMode });
+          this.updateThemeNavUi(nextMode);
+          this.modals.showToast('Color Mode', nextMode === 'light' ? 'Switched to Light Mode.' : 'Switched to Dark Mode.');
+        }
+        return;
+      }
+
+      if (
+        canTrigger &&
+        (matchesHotkey(e, hotkeys.commandPalette) ||
+          matchesHotkey(e, hotkeys.spotlight) ||
+          (e.ctrlKey && e.code === 'Space'))
+      ) {
         e.preventDefault();
         this.commandPalette.toggle();
         return;
       }
 
-      // F5 or Ctrl+R triggers rescan
-      if (e.key === 'F5' || (e.ctrlKey && e.key.toLowerCase() === 'r')) {
+      if (canTrigger && (matchesHotkey(e, hotkeys.rescan) || (e.ctrlKey && e.key.toLowerCase() === 'r'))) {
         e.preventDefault();
         this.rescanAllDirectories(true);
         return;
       }
 
-      // ? or F1 triggers shortcuts modal
+      // ? or F1 triggers shortcuts tab in Settings modal
       if ((e.key === '?' && !isInputActive) || e.key === 'F1') {
         e.preventDefault();
-        this.modals.showShortcutsModal();
+        this.modals.showSettingsModal('shortcuts');
         return;
       }
 
-      if ((e.ctrlKey && e.key.toLowerCase() === 'f') || (e.key === '/' && !isInputActive)) {
-        if (!this.commandPalette.isOpen) {
-          e.preventDefault();
+      // Ctrl+, opens Settings modal
+      if (e.ctrlKey && e.key === ',') {
+        e.preventDefault();
+        this.modals.showSettingsModal();
+        return;
+      }
+
+      if ((canTrigger && matchesHotkey(e, hotkeys.focusSearch)) || (e.key === '/' && !isInputActive)) {
+        e.preventDefault();
+        const searchEl = document.getElementById('global-search-input');
+        if (searchEl && !this.commandPalette.isOpen) {
+          searchEl.focus();
+          searchEl.select?.();
+        } else if (!this.commandPalette.isOpen) {
           this.commandPalette.open();
         }
       } else if (e.key === 'Escape') {
@@ -368,15 +495,12 @@ class VaporApp {
       }
     });
 
-    // 3. CommandBar Pivots (All Titles, Favorites, Recent Activity, Steam, Recomp, Standalone)
+    // 3. CommandBar Minimalist Pivots (All Titles, Favorites, Recent Activity)
     const pivotAll = document.getElementById('pivot-all');
     const pivotFav = document.getElementById('pivot-favorites');
     const pivotRec = document.getElementById('pivot-recent');
-    const pivotSteam = document.getElementById('pivot-steam');
-    const pivotRecomp = document.getElementById('pivot-recomp');
-    const pivotStandalone = document.getElementById('pivot-standalone');
 
-    const pivots = [pivotAll, pivotFav, pivotRec, pivotSteam, pivotRecomp, pivotStandalone];
+    const pivots = [pivotAll, pivotFav, pivotRec];
 
     const setFilter = (filter, activePivot) => {
       this.currentFilter = filter;
@@ -388,9 +512,15 @@ class VaporApp {
     if (pivotAll) pivotAll.addEventListener('click', () => setFilter('all', pivotAll));
     if (pivotFav) pivotFav.addEventListener('click', () => setFilter('favorites', pivotFav));
     if (pivotRec) pivotRec.addEventListener('click', () => setFilter('recent', pivotRec));
-    if (pivotSteam) pivotSteam.addEventListener('click', () => setFilter('steam', pivotSteam));
-    if (pivotRecomp) pivotRecomp.addEventListener('click', () => setFilter('recomp', pivotRecomp));
-    if (pivotStandalone) pivotStandalone.addEventListener('click', () => setFilter('standalone', pivotStandalone));
+
+    // Platform Filter Selector
+    const selectPlatform = document.getElementById('select-platform-filter');
+    if (selectPlatform) {
+      selectPlatform.addEventListener('change', (e) => {
+        this.platformFilter = e.target.value;
+        this.showLibraryGrid();
+      });
+    }
 
     // 4. CommandBar Actions (Rescan & View Mode Toggle)
     const btnQuickRescan = document.getElementById('btn-quick-rescan');
@@ -550,7 +680,7 @@ class VaporApp {
       const isRunning = launcherService.isGameRunning(g.id);
       return `
         <div class="win11-quick-game-item ${isSelected ? 'active' : ''}" data-id="${g.id}" title="${g.title}">
-          <img class="quick-game-poster" src="${g.coverUrl}" onerror="this.src='/icons/fluent_logo.png'" alt="${g.title}" />
+          <img class="quick-game-poster" src="${g.coverUrl || '/icons/fluent_logo.png'}" onerror="this.src='/icons/fluent_logo.png'" alt="${g.title}" />
           <span class="quick-game-title">${g.title}</span>
           ${isRunning ? '<span class="quick-game-pulse"></span>' : ''}
         </div>
@@ -570,13 +700,39 @@ class VaporApp {
 
   setActiveNav(activeId) {
     const paneItems = ['nav-pane-library', 'nav-pane-directories', 'nav-pane-stats'];
+    let targetEl = null;
     paneItems.forEach(id => {
       const el = document.getElementById(id);
       if (el) {
-        if (id === activeId) el.classList.add('active');
-        else el.classList.remove('active');
+        if (id === activeId) {
+          el.classList.add('active');
+          el.setAttribute('aria-current', 'page');
+          targetEl = el;
+        } else {
+          el.classList.remove('active');
+          el.removeAttribute('aria-current');
+        }
       }
     });
+    this.updateNavIndicator(targetEl);
+  }
+
+  updateNavIndicator(targetEl) {
+    const indicator = document.getElementById('nav-selection-indicator');
+    if (!indicator) return;
+
+    if (!targetEl) {
+      indicator.style.opacity = '0';
+      indicator.style.transform = `${indicator.style.transform || 'translateY(0)'} scaleY(0.4)`;
+      return;
+    }
+
+    const itemTop = targetEl.offsetTop || 0;
+    const itemHeight = targetEl.offsetHeight || 36;
+    const targetY = itemTop + Math.max(0, (itemHeight - 16) / 2);
+
+    indicator.style.opacity = '1';
+    indicator.style.transform = `translateY(${targetY}px) scaleY(1)`;
   }
 
   renderCurrentView() {
@@ -606,11 +762,14 @@ class VaporApp {
       games = games.filter(g => g.isFavorite);
     } else if (this.currentFilter === 'recent') {
       games = games.filter(g => g.lastPlayed);
-    } else if (this.currentFilter === 'steam') {
+    }
+
+    // Platform Filtering
+    if (this.platformFilter === 'steam') {
       games = games.filter(g => g.source === 'steam' || (g.folderPath && g.folderPath.toLowerCase().includes('steamapps')));
-    } else if (this.currentFilter === 'recomp') {
+    } else if (this.platformFilter === 'recomp') {
       games = games.filter(g => g.source === 'recomp' || (g.folderPath && g.folderPath.toLowerCase().includes('recomp')));
-    } else if (this.currentFilter === 'standalone') {
+    } else if (this.platformFilter === 'standalone') {
       games = games.filter(g => (!g.source || g.source === 'standalone') && !(g.folderPath && (g.folderPath.toLowerCase().includes('steamapps') || g.folderPath.toLowerCase().includes('recomp'))));
     }
 
@@ -662,6 +821,7 @@ class VaporApp {
 
   showGameDetail(game) {
     if (!game) return;
+    this.gridView?.clearSpotlightTimer();
     this.currentView = 'detail';
     this.selectedGame = game;
     this.setActiveNav(null); // Deselect general menu
@@ -678,6 +838,7 @@ class VaporApp {
   }
 
   showDirectoriesView() {
+    this.gridView?.clearSpotlightTimer();
     this.currentView = 'directories';
     this.selectedGame = null;
     this.setActiveNav('nav-pane-directories');
@@ -687,140 +848,11 @@ class VaporApp {
     const commandBar = document.getElementById('command-bar-container');
     if (commandBar) commandBar.style.display = 'none';
 
-    const settings = storageService.getSettings();
-    const allGames = storageService.getAllGames();
-    const mainContent = document.getElementById('main-content');
-
-    const folderStats = settings.libraryFolders.map(folder => {
-      const normalized = folder.toLowerCase().replace(/\\/g, '/');
-      const folderGames = allGames.filter(g => g.folderPath && g.folderPath.toLowerCase().replace(/\\/g, '/').startsWith(normalized));
-      return { path: folder, count: folderGames.length, games: folderGames };
-    });
-
-    mainContent.innerHTML = `
-      <div class="win11-page-container">
-        <div class="win11-page-header">
-          <div>
-            <h1 class="win11-page-title">Configured Game Folders</h1>
-            <p class="win11-page-subtitle">Folders scanned for standalone and cracked game executables.</p>
-          </div>
-          <button class="win11-btn-primary" id="btn-dirs-add-folder">
-            + Add Directory
-          </button>
-        </div>
-
-        <!-- Quick 1-Click Common Presets for Steam & Host Drives -->
-        <div style="display: flex; gap: 8px; margin-bottom: 14px;">
-          <button class="win11-btn-standard" id="btn-quickadd-steam" style="padding: 6px 12px; font-size: 11.5px; border-color: rgba(27, 140, 252, 0.35);">
-            <svg class="win11-btn-icon" viewBox="0 0 24 24" style="fill: #64b5f6;" aria-hidden="true">
-              <path d="M12 2a10 10 0 0 0-10 10c0 4.7 3.25 8.65 7.64 9.69l3.52-5.1a3 3 0 0 1-.16-1.09c0-.44.09-.85.25-1.22l-2.6-3.77a4 4 0 1 1 5.67-4.14l3.77 2.6c.37-.16.78-.25 1.22-.25a3.5 3.5 0 1 1-3.5 3.5c0-.12.01-.24.03-.36l-5.11-3.53a3 3 0 0 1-1.07.2c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3c0 .12-.01.24-.03.36l5.11 3.53c.27-.12.56-.2.88-.23z"/>
-            </svg>
-            <span>+ Steam Common (D:\\Steam\\steamapps\\common)</span>
-          </button>
-          <button class="win11-btn-standard" id="btn-quickadd-d" style="padding: 6px 12px; font-size: 11.5px; border-color: rgba(52, 242, 232, 0.35);">
-            <svg class="win11-btn-icon" viewBox="0 0 24 24" style="fill: #34F2E8;" aria-hidden="true">
-              <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-            </svg>
-            <span>+ Root Games (D:\\)</span>
-          </button>
-        </div>
-
-        <div class="win11-dirs-list">
-          ${folderStats.length === 0 ? `
-            <div class="empty-state">
-              <div class="empty-text">No Directories Configured</div>
-              <div class="empty-subtext">Add a folder containing games to automatically index and play them.</div>
-              <button class="win11-btn-primary" id="btn-dirs-empty-add" style="margin-top: 10px;">
-                <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/>
-                </svg>
-                <span>Choose Games Folder...</span>
-              </button>
-            </div>
-          ` : folderStats.map(f => `
-            <div class="win11-dir-card">
-              <div class="win11-dir-info">
-                <div class="win11-dir-path">${f.path}</div>
-                <div class="win11-dir-badge">
-                  <span class="win11-dot-online"></span>
-                  <span>${f.count} Games Indexed</span>
-                </div>
-              </div>
-              ${f.games && f.games.length > 0 ? `
-                <div class="win11-dir-games-preview">
-                  ${f.games.map(g => `
-                    <div class="dir-game-item" data-id="${g.id}">
-                      <img class="dir-game-thumb" src="${g.coverUrl || '/icons/fluent_logo.png'}" onerror="this.src='/icons/fluent_logo.png'" alt="${g.title}" />
-                      <div class="dir-game-info">
-                        <div class="dir-game-title">${g.title}</div>
-                        <div class="dir-game-meta">${g.appId ? 'Steam AppID ' + g.appId : 'Standalone x64'}</div>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-              ` : ''}
-              <div class="win11-dir-actions">
-                <button class="win11-btn-standard btn-open-dir" data-path="${f.path}">Browse Files</button>
-                <button class="win11-btn-standard btn-rescan-dir" data-path="${f.path}">Rescan</button>
-                <button class="win11-btn-standard btn-remove-dir" data-path="${f.path}" style="color: #ff99a4;">Remove</button>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-
-    document.getElementById('btn-dirs-add-folder')?.addEventListener('click', () => {
-      this.modals.showAddGameModal();
-    });
-
-    document.getElementById('btn-dirs-empty-add')?.addEventListener('click', () => {
-      this.modals.showAddGameModal();
-    });
-
-    document.getElementById('btn-quickadd-steam')?.addEventListener('click', async () => {
-      await storageService.addLibraryFolder('D:\\Steam\\steamapps\\common');
-      this.showDirectoriesView();
-      await this.rescanAllDirectories(true);
-    });
-
-    document.getElementById('btn-quickadd-d')?.addEventListener('click', async () => {
-      await storageService.addLibraryFolder('D:\\');
-      this.showDirectoriesView();
-      await this.rescanAllDirectories(true);
-    });
-
-    mainContent.querySelectorAll('.btn-open-dir').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        launcherService.openGameFolder(e.currentTarget.dataset.path);
-      });
-    });
-
-    mainContent.querySelectorAll('.btn-rescan-dir').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
-        const path = e.currentTarget.dataset.path;
-        this.modals.showToast('Scanning', `Rescanning ${path}...`);
-        await scannerService.scanLibraryFolder(path, async (candidate) => {
-          const enriched = await metadataService.enrichGame(candidate);
-          await storageService.saveGame(enriched);
-        });
-        this.showDirectoriesView();
-        this.modals.showToast('Complete', `Folder rescan finished.`);
-      });
-    });
-
-    mainContent.querySelectorAll('.btn-remove-dir').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
-        const path = e.currentTarget.dataset.path;
-        if (confirm(`Remove directory "${path}" from scan list?`)) {
-          await storageService.removeLibraryFolder(path);
-          this.showDirectoriesView();
-        }
-      });
-    });
+    this.directoriesView?.render();
   }
 
   showStatsView() {
+    this.gridView?.clearSpotlightTimer();
     this.currentView = 'stats';
     this.selectedGame = null;
     this.setActiveNav('nav-pane-stats');
@@ -830,58 +862,25 @@ class VaporApp {
     const commandBar = document.getElementById('command-bar-container');
     if (commandBar) commandBar.style.display = 'none';
 
-    const allGames = storageService.getAllGames();
-    const mainContent = document.getElementById('main-content');
+    this.activityView?.render();
+  }
 
-    const totalSeconds = allGames.reduce((acc, g) => acc + (g.playtimeSeconds || 0), 0);
-    const totalHours = (totalSeconds / 3600).toFixed(1);
-    const favoritesCount = allGames.filter(g => g.isFavorite).length;
-
-    let mostPlayed = null;
-    let maxSeconds = 0;
-    for (const g of allGames) {
-      if ((g.playtimeSeconds || 0) > maxSeconds) {
-        maxSeconds = g.playtimeSeconds;
-        mostPlayed = g;
+  updateThemeNavUi(mode) {
+    const isLight = mode === 'light';
+    const label = document.getElementById('nav-pane-theme-label');
+    const icon = document.getElementById('nav-pane-theme-icon');
+    if (label) {
+      label.textContent = isLight ? 'Light Mode' : 'Dark Mode';
+    }
+    if (icon) {
+      if (isLight) {
+        // Sun icon
+        icon.innerHTML = `<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zm1.06-10.96c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36c.39-.39.39-1.03 0-1.41s-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/>`;
+      } else {
+        // Moon icon
+        icon.innerHTML = `<path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/>`;
       }
     }
-
-    mainContent.innerHTML = `
-      <div class="win11-page-container">
-        <div class="win11-page-header">
-          <div>
-            <h1 class="win11-page-title">Gaming Activity & Metrics</h1>
-            <p class="win11-page-subtitle">Track your offline playtime, library size, and most played titles.</p>
-          </div>
-        </div>
-
-        <div class="win11-stats-grid">
-          <div class="win11-stat-card">
-            <span class="win11-stat-card-title">TOTAL GAMES</span>
-            <span class="win11-stat-card-number">${allGames.length}</span>
-            <span class="win11-stat-card-sub">In local offline library</span>
-          </div>
-
-          <div class="win11-stat-card">
-            <span class="win11-stat-card-title">HOURS LOGGED</span>
-            <span class="win11-stat-card-number">${totalHours} hrs</span>
-            <span class="win11-stat-card-sub">Time tracked by Vapor</span>
-          </div>
-
-          <div class="win11-stat-card">
-            <span class="win11-stat-card-title">FAVORITE TITLES</span>
-            <span class="win11-stat-card-number">${favoritesCount}</span>
-            <span class="win11-stat-card-sub">Starred in your library</span>
-          </div>
-
-          <div class="win11-stat-card">
-            <span class="win11-stat-card-title">MOST PLAYED</span>
-            <span class="win11-stat-card-number" style="font-size: 20px; line-height: 1.25;">${mostPlayed ? mostPlayed.title : 'None yet'}</span>
-            <span class="win11-stat-card-sub">${mostPlayed ? mostPlayed.formattedPlaytime : '0 hrs'}</span>
-          </div>
-        </div>
-      </div>
-    `;
   }
 
   updateStaticTexts() {
@@ -893,6 +892,11 @@ class VaporApp {
 
     const navStat = document.querySelector('#nav-pane-stats span');
     if (navStat) navStat.textContent = i18n.t('nav_activity');
+
+    const navTheme = document.getElementById('nav-pane-theme-label');
+    if (navTheme) {
+      navTheme.textContent = themeService.isLight() ? 'Light Mode' : 'Dark Mode';
+    }
 
     const navSet = document.querySelector('#nav-pane-settings-btn span');
     if (navSet) navSet.textContent = i18n.t('nav_preferences');
@@ -952,18 +956,51 @@ class VaporApp {
     }
 
     let newlyAdded = 0;
-    for (const folder of settings.libraryFolders) {
-      await scannerService.scanLibraryFolder(folder, async (candidate) => {
-        const existing = storageService.getGameByFolder(candidate.folderPath);
-        if (!existing) {
-          const enriched = await metadataService.enrichGame(candidate);
-          await storageService.saveGame(enriched);
-          newlyAdded++;
-        }
-      });
-    }
+    try {
+      // Remove stale ghost entries whose folders were deleted or renamed before rescanning
+      await storageService.pruneMissingGames();
 
-    if (rescanSpinIcon) rescanSpinIcon.style.animation = '';
+      for (const folder of settings.libraryFolders) {
+        await scannerService.scanLibraryFolder(folder, async (candidate) => {
+          try {
+            const existing = storageService.getGameByFolder(candidate.folderPath) || storageService.getGameByTitle(candidate.title);
+            if (!existing) {
+              let enriched = candidate;
+              try {
+                enriched = await metadataService.enrichGame(candidate);
+              } catch (err) {
+                console.warn('Enrichment error during rescan:', err);
+              }
+              await storageService.saveGame(enriched, false);
+              newlyAdded++;
+            } else {
+              // Update path if folder was renamed/moved
+              if (candidate.folderPath) existing.folderPath = candidate.folderPath;
+              if (candidate.executablePath) existing.executablePath = candidate.executablePath;
+              // If existing game has no Steam/Recomp ID or had fallback SVG cover, enrich it now!
+              const hasFallbackCover = !existing.coverUrl || existing.coverUrl.startsWith('data:image/svg+xml') || existing.coverUrl.includes('shared.cloudflare.steamstatic.com');
+              if (hasFallbackCover || (!existing.appId && !existing.recompAppId) || !existing.bannerUrl) {
+                if (candidate.appId && !existing.appId) existing.appId = candidate.appId;
+                if (candidate.recompAppId && !existing.recompAppId) existing.recompAppId = candidate.recompAppId;
+                let enriched = existing;
+                try {
+                  enriched = await metadataService.enrichGame(existing);
+                } catch (err) {
+                  console.warn('Enrichment error for existing game:', err);
+                }
+                await storageService.saveGame(enriched, false);
+                newlyAdded++;
+              }
+            }
+          } catch (err) {
+            console.warn('Error saving rescan candidate:', err);
+          }
+        });
+      }
+      await storageService.saveGames();
+    } finally {
+      if (rescanSpinIcon) rescanSpinIcon.style.animation = '';
+    }
 
     this.renderQuickGameStrip();
     this.renderCurrentView();
@@ -974,6 +1011,65 @@ class VaporApp {
         newlyAdded > 0 ? `Imported ${newlyAdded} new game(s).` : 'All games are up to date.'
       );
     }
+  }
+
+  async enrichMissingArtworkInBackground() {
+    const allGames = storageService.getAllGames();
+    const needsEnrichment = allGames.filter(g =>
+      !g.coverUrl ||
+      g.coverUrl.startsWith('data:image/svg+xml') ||
+      g.coverUrl.includes('shared.cloudflare.steamstatic.com') ||
+      (!g.appId && !g.recompAppId) ||
+      !g.bannerUrl
+    );
+    const needsOfflineCache = allGames.filter(g =>
+      (g.coverUrl && /^https?:\/\//i.test(g.coverUrl)) ||
+      (g.bannerUrl && /^https?:\/\//i.test(g.bannerUrl))
+    );
+
+    if (needsEnrichment.length === 0 && needsOfflineCache.length === 0) return;
+
+    // Process asynchronously in background without freezing UI
+    setTimeout(async () => {
+      let updatedCount = 0;
+      for (const game of needsEnrichment) {
+        try {
+          const prevCover = game.coverUrl;
+          const prevBanner = game.bannerUrl;
+          const enriched = await metadataService.enrichGame(game);
+          const coverChanged = enriched && enriched.coverUrl && enriched.coverUrl !== prevCover && !enriched.coverUrl.startsWith('data:image/svg+xml');
+          const bannerChanged = enriched && enriched.bannerUrl && enriched.bannerUrl !== prevBanner && !enriched.bannerUrl.startsWith('data:image/svg+xml');
+          if (coverChanged || bannerChanged) {
+            await storageService.saveGame(enriched);
+            updatedCount++;
+          }
+        } catch {
+          // ignore transient offline errors
+        }
+      }
+
+      for (const game of needsOfflineCache) {
+        try {
+          const cached = await metadataService.cacheGameCoverOffline(game);
+          if (cached) {
+            await storageService.saveGame(game);
+            updatedCount++;
+          }
+        } catch {
+          // ignore offline cache errors
+        }
+      }
+
+      if (updatedCount > 0) {
+        this.renderQuickGameStrip();
+        if (this.currentView === 'library') {
+          this.showLibraryGrid();
+        } else if (this.currentView === 'detail' && this.selectedGame) {
+          const fresh = storageService.getGameById(this.selectedGame.id);
+          if (fresh) this.showGameDetail(fresh);
+        }
+      }
+    }, 600);
   }
 
   // --------------------------------------------------------------------------
@@ -1033,30 +1129,30 @@ class VaporApp {
 
     menu.innerHTML = `
       <div class="win11-context-item" data-action="play">
-        <svg class="win11-context-icon" viewBox="0 0 24 24"><path d="${isRunning ? 'M6 6h12v12H6z' : 'M8 5v14l11-7z'}"/></svg>
-        <span>${isRunning ? 'Hentikan Game' : 'Mainkan Sekarang'}</span>
+        <svg class="win11-context-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${isRunning ? 'M6 6h12v12H6z' : 'M8 5v14l11-7z'}"/></svg>
+        <span>${isRunning ? 'Stop Process' : 'Play Now'}</span>
       </div>
       <div class="win11-context-item" data-action="hub">
-        <svg class="win11-context-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-        <span>Lihat Hub & Detail</span>
+        <svg class="win11-context-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+        <span>View Hub & Details</span>
       </div>
       <div class="win11-context-item" data-action="folder">
-        <svg class="win11-context-icon" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg>
-        <span>Buka Folder Instalasi</span>
+        <svg class="win11-context-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg>
+        <span>Open Install Folder</span>
       </div>
       <div class="win11-context-item" data-action="favorite">
-        <svg class="win11-context-icon" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
-        <span>${game.isFavorite ? 'Hapus dari Favorit' : 'Jadikan Favorit'}</span>
+        <svg class="win11-context-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+        <span>${game.isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}</span>
       </div>
       ${canManage ? `
         <div class="win11-context-divider"></div>
         <div class="win11-context-item" data-action="artwork">
-          <svg class="win11-context-icon" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
-          <span>Ubah Artwork Cover</span>
+          <svg class="win11-context-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          <span>Edit Cover Artwork</span>
         </div>
         <div class="win11-context-item danger" data-action="delete">
-          <svg class="win11-context-icon" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
-          <span>Hapus dari Pustaka</span>
+          <svg class="win11-context-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+          <span>Remove from Library</span>
         </div>
       ` : ''}
     `;
@@ -1108,17 +1204,52 @@ class VaporApp {
       } else if (action === 'artwork') {
         this.modals.showEditArtworkModal(game);
       } else if (action === 'delete') {
-        if (confirm(`Hapus "${game.title}" dari pustaka Vapor?`)) {
+        const confirmed = await this.modals.showConfirmDialog({
+          title: 'Remove from Library',
+          message: `Remove "${game.title}" from your Vapor library?`,
+          subtext: 'Game files on your disk will NOT be deleted. You can re-add this title anytime.',
+          confirmText: 'Remove Game',
+          cancelText: 'Cancel',
+          isDestructive: true
+        });
+        if (confirmed) {
           await storageService.deleteGame(game.id);
           this.showLibraryGrid();
+          this.modals.showToast('Game Removed', `"${game.title}" was removed from your library.`);
         }
       }
     });
   }
 }
 
-// Bootstrap on DOM ready
-document.addEventListener('DOMContentLoaded', () => {
+// Bootstrap on DOM ready with immediate execution fallback
+function bootstrapVapor() {
+  if (window._vaporBootstrapped) return;
+  window._vaporBootstrapped = true;
+
   const app = new VaporApp();
-  app.init();
-});
+  window.vaporApp = app;
+
+  // Defensive override: Prevent any browser native alert or confirm from showing
+  window.confirm = (msg) => {
+    console.warn('[Vapor Guard] Native confirm called unexpectedly:', msg);
+    return false;
+  };
+  window.alert = (msg) => {
+    if (app.modals) {
+      app.modals.showToast('Pemberitahuan', msg);
+    } else {
+      console.log('[Vapor Notification]:', msg);
+    }
+  };
+
+  app.init().catch(err => {
+    console.error('[Vapor Bootstrap Error]:', err);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootstrapVapor);
+} else {
+  bootstrapVapor();
+}

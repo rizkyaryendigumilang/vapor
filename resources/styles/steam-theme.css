@@ -27,6 +27,8 @@
 }
 
 :root {
+  color-scheme: light dark;
+
   /* ==========================================================================
      Microsoft Fluent 2 Design System (https://fluent2.microsoft.design/)
      Point 2: Dark Theme & Color Tokens Architecture
@@ -40,7 +42,7 @@
   --colorNeutralBackground2: #1f1f1f;           /* Secondary layered surface, sidebars */
   --colorNeutralBackground3: #141414;           /* Deep canvas & application backplate */
   --colorNeutralBackground4: #0a0a0a;           /* Deep contrast base */
-  --colorNeutralBackground5: #000000;           /* Pure black canvas */
+  --colorNeutralBackground5: #0b0d12;           /* Pure black canvas */
   --colorNeutralBackground6: #333333;           /* Elevated surface & popups */
   --colorNeutralBackgroundAlpha: rgba(26, 26, 26, 0.92);
 
@@ -77,7 +79,7 @@
   --colorNeutralStrokeOnAccent: #ffffff;
   --colorNeutralStrokeDisabled: rgba(255, 255, 255, 0.04);
   --colorStrokeFocus1: #ffffff;                            /* Focus outline 1 */
-  --colorStrokeFocus2: #000000;                            /* Focus outline 2 */
+  --colorStrokeFocus2: #0b0d12;                            /* Focus outline 2 */
 
   /* --------------------------------------------------------------------------
      4. Fluent 2 Brand Ramp (Signature Windows Blue & Tint Scale)
@@ -123,6 +125,14 @@
   --borderRadiusLarge: 8px;
   --borderRadiusXLarge: 12px;
   --borderRadiusCircular: 9999px;
+
+  /* Systemic Z-Index Scale (Taste-Skill Guardrail) */
+  --z-base: 1;
+  --z-sticky: 10;
+  --z-overlay: 40;
+  --z-popover: 60;
+  --z-modal: 80;
+  --z-toast: 100;
 
   /* --------------------------------------------------------------------------
      8. Fluent 2 Motion Easing & Durations
@@ -200,7 +210,7 @@ body {
   font-size: 13px;
   line-height: 1.45;
   overflow: hidden;
-  height: 100vh;
+  height: 100dvh;
   width: 100vw;
 }
 
@@ -224,7 +234,7 @@ body {
 #app {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100dvh;
   width: 100vw;
   overflow: hidden;
   position: relative;
@@ -261,15 +271,42 @@ body {
 .app-backdrop-overlay {
   position: fixed;
   inset: 0;
-  background: radial-gradient(120% 90% at 50% 115%, rgba(11, 34, 51, 0.5) 0%, rgba(5, 8, 13, 0.88) 62%),
-              linear-gradient(180deg, rgba(11, 18, 32, 0.45) 0%, rgba(11, 18, 32, 0.9) 100%);
+  background: 
+    radial-gradient(100% 70% at 50% 0%, rgba(18, 48, 86, 0.35) 0%, transparent 70%),
+    radial-gradient(120% 90% at 50% 115%, rgba(11, 34, 51, 0.5) 0%, rgba(5, 8, 13, 0.92) 62%),
+    linear-gradient(180deg, rgba(9, 15, 26, 0.6) 0%, rgba(9, 15, 26, 0.96) 100%);
   pointer-events: none;
   z-index: 0;
 }
 
-.win11-workspace, .win11-titlebar {
-  position: relative;
+/* Authentic Modern Mica Micro-Texture Overlay */
+.app-backdrop-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.038'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  mix-blend-mode: overlay;
+  pointer-events: none;
   z-index: 1;
+}
+
+.win11-workspace {
+  position: relative;
+  z-index: 5;
+}
+
+.win11-titlebar {
+  position: relative;
+  z-index: var(--z-sticky);
+}
+
+/* Modal & Floating Containers pass through clicks when empty */
+#modal-container:empty,
+#wox-palette-container:empty,
+#context-menu-container:empty {
+  display: none !important;
+  pointer-events: none !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -285,7 +322,7 @@ body {
   justify-content: space-between;
   padding: 0 0 0 16px;
   border-bottom: 1px solid var(--win11-stroke);
-  z-index: 100;
+  z-index: var(--z-sticky);
   flex-shrink: 0;
   -webkit-app-region: drag;
   user-select: none;
@@ -294,10 +331,18 @@ body {
 /* Specific interactive controls that should NOT drag */
 .win11-titlebar button,
 .win11-titlebar input,
+.win11-titlebar a,
+.win11-titlebar .win11-brand,
+.win11-titlebar #brand-home,
 .win11-titlebar .win11-caption-buttons,
 .win11-titlebar .win11-platform-chip,
 .win11-titlebar .win11-profile-badge,
-.win11-titlebar .win11-search-box {
+.win11-titlebar .win11-search-box,
+.win11-titlebar .win11-icon-btn,
+.win11-titlebar .win11-btn-primary,
+.win11-titlebar .win11-btn-standard,
+.titlebar-left > *,
+.titlebar-right > * {
   -webkit-app-region: no-drag;
 }
 
@@ -338,29 +383,79 @@ body {
   padding: 4px 8px;
   border-radius: var(--win11-radius-control);
   transition: background 0.15s var(--ease-fluent);
+  user-select: none;
 }
 
 .win11-brand:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.win11-brand-emblem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
+  transition: transform 0.22s var(--ease-fluent), box-shadow 0.22s var(--ease-fluent), background 0.2s ease, border-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.win11-brand:hover .win11-brand-emblem {
+  transform: scale(1.08) rotate(4deg);
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+}
+
+.win11-brand-logo-img,
+.win11-brand-logo-svg {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
 }
 
 .win11-logo {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
 }
 
 .win11-app-title {
   font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
   color: var(--win11-text-primary);
 }
 
 .titlebar-center {
-  flex: 1;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
   max-width: 440px;
-  margin: 0 16px;
+  margin: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.titlebar-center .win11-search-box {
+  pointer-events: auto;
+}
+
+@media (max-width: 900px) {
+  .titlebar-center {
+    position: static;
+    transform: none;
+    max-width: 320px;
+    margin: 0 12px;
+    pointer-events: auto;
+  }
 }
 
 /* Windows 11 AutoSuggestBox / Spotlight Input */
@@ -398,12 +493,14 @@ body {
   font-family: inherit;
   font-size: 12.5px;
   outline: none;
-  transition: background 0.15s var(--ease-fluent), border-color 0.15s var(--ease-fluent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: background 0.15s var(--ease-fluent), border-color 0.15s var(--ease-fluent), box-shadow 0.15s var(--ease-fluent);
 }
 
 .win11-search-input:focus {
-  background: rgba(0, 0, 0, 0.45);
-  border-bottom: 2px solid var(--win11-accent-primary);
+  background: rgba(8, 14, 24, 0.65);
+  border-color: var(--win11-accent);
+  box-shadow: 0 0 0 2px rgba(71, 158, 245, 0.25), inset 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .search-clear-btn {
@@ -628,10 +725,11 @@ body {
   display: flex;
   flex: 1;
   overflow: hidden;
-  height: calc(100vh - var(--titlebar-height));
+  height: calc(100dvh - var(--titlebar-height));
 }
 
 .win11-nav-pane {
+  position: relative;
   width: var(--nav-pane-width);
   background: rgba(13, 20, 36, 0.9);
   backdrop-filter: blur(28px);
@@ -641,7 +739,7 @@ body {
   flex-direction: column;
   flex-shrink: 0;
   padding: 8px 6px;
-  transition: width 0.22s var(--ease-fluent), padding 0.22s var(--ease-fluent);
+  transition: transform 0.22s var(--ease-fluent), opacity 0.22s var(--ease-fluent);
 }
 
 .win11-nav-pane.collapsed {
@@ -698,7 +796,7 @@ body {
   font-weight: 700;
 }
 
-/* Active indicator pill */
+/* Active indicator pill (fallback) */
 .win11-nav-item.active::before {
   content: '';
   position: absolute;
@@ -709,6 +807,27 @@ body {
   height: 16px;
   background: var(--win11-accent-primary);
   border-radius: 999px;
+}
+
+/* Animated WinUI 3 Navigation Selection Indicator */
+.win11-nav-indicator {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  width: 3px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--win11-accent, #0078d4);
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+  transform: translateY(0);
+  transition: transform 0.24s cubic-bezier(0.1, 0.9, 0.2, 1), opacity 0.16s ease;
+  will-change: transform, opacity;
+}
+
+.win11-nav-pane:has(.win11-nav-indicator) .win11-nav-item.active::before {
+  display: none;
 }
 
 .nav-item-icon {
@@ -810,32 +929,32 @@ body {
 }
 
 .win11-pivot-button {
+  position: relative;
   background: transparent;
   border: 1px solid transparent;
   color: var(--win11-text-secondary);
   font-family: inherit;
   font-size: 12.5px;
-  font-weight: 550;
-  padding: 6px 13px;
-  border-radius: 999px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 6px;
   cursor: pointer;
-  transition: background 0.15s var(--ease-fluent), border-color 0.15s var(--ease-fluent), color 0.15s var(--ease-fluent), transform 0.08s var(--ease-spring);
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .win11-pivot-button:hover {
   background: rgba(255, 255, 255, 0.05);
   color: var(--win11-text-primary);
-  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .win11-pivot-button:active {
-  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .win11-pivot-button.active {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--colorNeutralForeground1);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
   font-weight: 600;
 }
 
@@ -860,42 +979,89 @@ body {
 .win11-sort-control {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: var(--win11-surface);
-  border: 1px solid var(--win11-border);
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--win11-radius-control);
-  padding: 0 8px 0 10px;
-  height: 32px;
-  transition: background 0.12s var(--ease-fluent), border-color 0.12s var(--ease-fluent);
+  padding: 0 8px;
+  height: 28px;
+  transition: all 0.15s var(--ease-fluent);
 }
 
 .win11-sort-control:hover {
-  background: var(--win11-surface-hover);
-  border-color: var(--win11-border-hover);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .win11-sort-icon {
-  width: 14px;
-  height: 14px;
-  fill: var(--win11-text-secondary);
+  width: 12px;
+  height: 12px;
+  fill: var(--win11-text-tertiary);
   flex-shrink: 0;
+  transition: fill 0.15s ease;
+}
+
+.win11-sort-control:hover .win11-sort-icon {
+  fill: var(--win11-text-primary);
 }
 
 .win11-select-compact {
   background: transparent;
   border: none;
-  color: var(--win11-text-primary);
+  color: var(--win11-text-secondary);
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 550;
+  font-size: 11.5px;
+  font-weight: 500;
   outline: none;
   cursor: pointer;
-  padding-right: 4px;
+  padding: 0 2px;
+  transition: color 0.15s ease;
+}
+
+.win11-sort-control:hover .win11-select-compact {
+  color: var(--win11-text-primary);
 }
 
 .win11-select-compact option {
   background: #0f1829;
   color: #fff;
+}
+
+.win11-btn-compact {
+  height: 28px !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  gap: 5px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: var(--win11-text-secondary) !important;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease !important;
+}
+
+.win11-btn-compact:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: var(--win11-text-primary) !important;
+}
+
+.win11-btn-compact .win11-btn-icon {
+  width: 12px !important;
+  height: 12px !important;
+  fill: currentColor !important;
+}
+
+body.mode-light .win11-btn-compact {
+  background: rgba(0, 0, 0, 0.03) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: #424242 !important;
+}
+
+body.mode-light .win11-btn-compact:hover {
+  background: rgba(0, 0, 0, 0.06) !important;
+  border-color: rgba(0, 0, 0, 0.16) !important;
+  color: #14161b !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -912,73 +1078,300 @@ body {
 .win11-hero-card {
   position: relative;
   width: 100%;
-  height: 240px;
-  border-radius: var(--win11-radius-card);
+  height: clamp(400px, 45vh, 480px);
+  min-height: 400px;
+  border-radius: 16px;
   background-size: cover;
-  background-position: center 25%;
+  background-position: center 30%;
   overflow: hidden;
-  border: 1px solid var(--win11-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 20px 48px rgba(0, 0, 0, 0.65);
   display: flex;
   align-items: flex-end;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background-image 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Hero Carousel Controls & Indicators */
+.win11-hero-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(17, 19, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.16s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.win11-hero-container:hover .win11-hero-nav-btn {
+  opacity: 1;
+}
+
+.win11-hero-nav-btn.prev {
+  left: 16px;
+}
+
+.win11-hero-nav-btn.next {
+  right: 16px;
+}
+
+.win11-hero-nav-btn:hover {
+  background: rgba(24, 27, 34, 0.94);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.win11-hero-nav-btn:active {
+  background: rgba(12, 14, 18, 0.96);
+}
+
+.win11-hero-nav-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.win11-hero-indicators {
+  position: absolute;
+  bottom: 24px;
+  right: 32px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hero-indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: all 0.25s var(--ease-fluent);
+}
+
+.hero-indicator-dot:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.hero-indicator-dot.active {
+  width: 24px;
+  border-radius: 999px;
+  background: var(--win11-accent);
+  box-shadow: 0 0 10px var(--win11-accent);
+}
+
+/* Light Mode Overrides for Hero Carousel */
+body.mode-light .win11-hero-nav-btn {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-hero-nav-btn:hover {
+  background: #ffffff;
+  color: #14161b;
+  border-color: rgba(0, 0, 0, 0.3);
+}
+
+body.mode-light .win11-hero-indicators {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+body.mode-light .hero-indicator-dot {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+body.mode-light .hero-indicator-dot:hover {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+body.mode-light .hero-indicator-dot.active {
+  background: var(--win11-accent);
+  box-shadow: 0 0 10px var(--win11-accent);
+}
+
+.win11-hero-card:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 24px 54px rgba(0, 0, 0, 0.75);
+}
+
+.btn-collapse-hero {
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: rgba(255, 255, 255, 0.75) !important;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s var(--ease-spring);
+}
+
+.btn-collapse-hero:hover {
+  background: rgba(255, 255, 255, 0.24) !important;
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  transform: scale(1.08);
+}
+
+.btn-collapse-hero:active {
+  transform: scale(0.92);
 }
 
 .win11-hero-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(11, 18, 32, 0.96) 0%, rgba(11, 18, 32, 0.78) 50%, rgba(11, 18, 32, 0.25) 100%);
+  background: 
+    linear-gradient(90deg, rgba(9, 15, 27, 0.95) 0%, rgba(9, 15, 27, 0.8) 42%, rgba(9, 15, 27, 0.2) 80%, rgba(9, 15, 27, 0.35) 100%),
+    linear-gradient(0deg, rgba(7, 12, 22, 0.94) 0%, rgba(7, 12, 22, 0.45) 45%, transparent 75%);
 }
 
 .win11-hero-content {
   position: relative;
   z-index: 2;
-  padding: 22px 28px;
+  padding: 36px 44px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  max-width: 65%;
+  gap: 12px;
+  max-width: 68%;
+  transition: opacity 0.25s ease;
+}
+
+@keyframes heroContentFadeIn {
+  0% {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.win11-hero-content.fade-in {
+  animation: heroContentFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .win11-badge {
   display: inline-block;
   align-self: flex-start;
-  background: rgba(52, 242, 232, 0.12);
+  background: rgba(52, 242, 232, 0.14);
   color: var(--win11-accent-cyan);
-  border: 1px solid rgba(52, 242, 232, 0.3);
-  font-size: 10.5px;
+  border: 1px solid rgba(52, 242, 232, 0.35);
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  padding: 3px 9px;
+  padding: 3px 8px;
   border-radius: var(--win11-radius-small);
 }
 
 .win11-hero-logo {
-  max-height: 42px;
-  max-width: 200px;
+  max-height: 84px;
+  max-width: 320px;
   object-fit: contain;
 }
 
 .win11-hero-title {
-  font-size: 22px;
-  font-weight: 600;
+  font-size: 36px;
+  font-weight: 800;
   color: #fff;
-  letter-spacing: -0.2px;
-  line-height: 1.2;
+  letter-spacing: -0.5px;
+  line-height: 1.18;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.85);
 }
 
 .win11-hero-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
+  gap: 12px;
+  font-size: 14px;
   color: var(--win11-text-secondary);
 }
 
 .win11-hero-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+/* Compact View Mode Switcher (List vs Grid) */
+.win11-view-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--win11-radius-small);
+  padding: 2px;
+  gap: 2px;
+}
+
+.win11-view-toggle-btn {
+  width: 28px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.16s var(--ease-fluent);
+}
+
+.win11-view-toggle-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.win11-view-toggle-btn:hover {
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.win11-view-toggle-btn.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+body.mode-light .win11-view-toggle-group {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+body.mode-light .win11-view-toggle-btn {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+body.mode-light .win11-view-toggle-btn:hover {
+  color: rgba(0, 0, 0, 0.9);
+  background: rgba(0, 0, 0, 0.07);
+}
+
+body.mode-light .win11-view-toggle-btn.active {
+  color: #14161b;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
 }
 
 /* Games Poster Grid */
@@ -1019,29 +1412,47 @@ body {
 
 .win11-card {
   position: relative;
-  border-radius: var(--win11-radius-card);
+  border-radius: 12px;
   overflow: hidden;
   aspect-ratio: 2 / 3;
-  background: var(--win11-surface);
-  border: 1px solid var(--win11-border);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  background: rgba(14, 22, 38, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.02), 0 4px 16px rgba(0, 0, 0, 0.4);
   cursor: pointer;
   contain: layout style paint;
   transition: 
-    transform 0.18s var(--ease-fluent),
-    border-color 0.18s var(--ease-fluent),
-    box-shadow 0.18s var(--ease-fluent);
+    transform 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.22s ease-out,
+    box-shadow 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.win11-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, transparent 48%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  z-index: 2;
 }
 
 .win11-card:hover {
-  transform: translateY(-5px);
-  border-color: rgba(255, 255, 255, 0.22);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+  transform: translateY(-6px) scale(1.018);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 20px 42px rgba(0, 0, 0, 0.75),
+    0 0 24px rgba(71, 158, 245, 0.18);
+}
+
+.win11-card:hover::after {
+  opacity: 1;
 }
 
 .win11-card:active {
   transform: translateY(-2px) scale(0.985);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
 .win11-poster {
@@ -1050,11 +1461,11 @@ body {
   object-fit: cover;
   display: block;
   content-visibility: auto;
-  transition: transform 0.25s var(--ease-fluent);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .win11-card:hover .win11-poster {
-  transform: scale(1.04);
+  transform: scale(1.05);
 }
 
 .win11-card-shine {
@@ -1066,12 +1477,13 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(180deg, rgba(11, 18, 32, 0) 0%, rgba(11, 18, 32, 0.88) 35%, rgba(11, 18, 32, 0.98) 100%);
-  border-top: 1px solid rgba(244, 248, 252, 0.08);
+  background: linear-gradient(180deg, transparent 0%, rgba(8, 14, 26, 0.35) 24%, rgba(8, 14, 26, 0.88) 64%, rgba(6, 10, 18, 0.98) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
   display: flex;
   flex-direction: column;
-  padding: 12px 14px 10px;
+  padding: 14px 14px 11px;
   pointer-events: none;
+  z-index: 3;
 }
 
 .win11-card-name {
@@ -1082,33 +1494,37 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 .win11-card-sub {
   font-size: 11px;
-  color: var(--win11-text-secondary);
-  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.68);
+  margin-top: 3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
 
 .win11-card-arch {
   position: absolute;
   top: 8px;
   left: 8px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  background: rgba(11, 18, 32, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: rgba(8, 14, 24, 0.8);
   color: var(--win11-accent);
-  border: 1px solid rgba(96, 205, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   font-size: 10px;
-  font-weight: 650;
-  padding: 2.5px 7px;
-  border-radius: var(--win11-radius-small);
-  letter-spacing: 0.2px;
+  font-weight: 700;
+  padding: 2.5px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.3px;
   pointer-events: none;
   z-index: 5;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 .win11-card-arch.steam {
@@ -1144,29 +1560,30 @@ body {
   z-index: 5;
 }
 
-/* RecompLauncher Quick-Play Hover Button */
+/* Card Quick-Play Hover Action (Flat, High-Contrast, Zero Neon Glow) */
 .win11-card-quickplay {
   position: absolute;
-  bottom: 50px;
+  bottom: 54px;
   left: 50%;
-  transform: translateX(-50%) translateY(8px);
-  background: var(--win11-accent-cyan);
-  color: #06121a;
-  border: 1px solid var(--win11-accent-cyan);
-  border-radius: 999px;
-  padding: 6px 18px;
+  transform: translateX(-50%) translateY(6px);
+  background: #f4f5f7;
+  color: #111318;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 6px;
+  padding: 6px 14px;
   font-family: inherit;
   font-size: 11.5px;
-  font-weight: 700;
-  display: flex;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  transition: opacity 0.16s var(--ease-fluent), transform 0.16s var(--ease-fluent), background-color 0.16s var(--ease-fluent), box-shadow 0.16s var(--ease-fluent);
-  z-index: 12;
+  transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.12s ease;
+  z-index: var(--z-sticky);
 }
 
 .win11-card:hover .win11-card-quickplay {
@@ -1176,17 +1593,23 @@ body {
 }
 
 .win11-card-quickplay:hover {
-  background: var(--win11-accent-cyan-hover);
-  border-color: var(--win11-accent-cyan-hover);
-  transform: translateX(-50%) scale(1.05);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  background: #ffffff;
+}
+
+.win11-card-quickplay:active {
+  background: #e2e5ea;
+  transform: translateX(-50%) translateY(1px);
 }
 
 .win11-card-quickplay.running {
-  background: var(--win11-status-red);
-  color: #fff;
-  border-color: var(--win11-status-red);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  background: #c42b31;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+}
+
+.win11-card-quickplay.running:hover {
+  background: #d4353b;
 }
 
 /* --------------------------------------------------------------------------
@@ -1367,40 +1790,47 @@ body {
   margin-top: 6px;
 }
 
-/* Steam Signature Big Green Play Button */
+/* Detail View Primary Play Button (Solid, Tactile, Zero Neon Halo) */
 .steam-btn-play {
-  background: linear-gradient(90deg, #47b23b 0%, #3da032 100%);
+  background: #2b8a3e;
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--borderRadiusMedium, 4px);
-  padding: 10px 28px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom-color: rgba(0, 0, 0, 0.32);
+  border-radius: 6px;
+  padding: 10px 24px;
   font-family: inherit;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  box-shadow: 0 4px 16px rgba(61, 160, 50, 0.45);
-  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  gap: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
 }
 
 .steam-btn-play:hover {
-  filter: brightness(1.1);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(61, 160, 50, 0.65);
+  background: #339a48;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .steam-btn-play:active {
-  transform: translateY(0) scale(0.98);
-  box-shadow: 0 2px 8px rgba(61, 160, 50, 0.35);
+  background: #237433;
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .steam-btn-play.running {
-  background: linear-gradient(90deg, #d13438 0%, #a80000 100%);
-  box-shadow: 0 4px 16px rgba(209, 52, 56, 0.45);
+  background: #c42b31;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .steam-btn-play.running:hover {
-  box-shadow: 0 8px 24px rgba(209, 52, 56, 0.65);
+  background: #d4353b;
+}
+
+.steam-btn-play.running:active {
+  background: #a82227;
+  transform: translateY(1px);
 }
 
 /* Directory Scanned Games Preview List */
@@ -1537,42 +1967,41 @@ body {
 }
 
 .win11-play-btn {
-  background: var(--win11-accent-cyan);
-  color: #06121a;
-  border: 1px solid var(--win11-accent-cyan);
-  border-radius: var(--win11-radius-control);
-  padding: 9px 28px;
+  background: #f4f5f7;
+  color: #111318;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-bottom-color: rgba(0, 0, 0, 0.22);
+  border-radius: 6px;
+  padding: 9px 22px;
   font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  transition: transform 0.18s var(--ease-fluent), background-color 0.18s var(--ease-fluent), box-shadow 0.18s var(--ease-fluent);
+  gap: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+  transition: background-color 0.12s ease, transform 0.08s ease;
 }
 
 .win11-play-btn:hover {
-  background: var(--win11-accent-cyan-hover);
-  border-color: var(--win11-accent-cyan-hover);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  transform: translateY(-1px);
+  background: #ffffff;
 }
 
 .win11-play-btn:active {
-  transform: scale(0.98);
+  background: #e2e5ea;
+  transform: translateY(1px);
 }
 
 .win11-play-btn.running {
-  background: var(--win11-status-red);
-  color: #fff;
-  border-color: var(--win11-status-red);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  background: #c42b31;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
 .win11-play-btn.running:hover {
-  background: var(--win11-status-red-hover);
+  background: #d4353b;
 }
 
 .win11-play-stat {
@@ -1887,91 +2316,105 @@ button:disabled,
 }
 
 .win11-btn-primary {
-  background: var(--win11-accent-primary);
-  color: #fff;
+  background: var(--colorBrandBackground);
+  color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--win11-radius-control);
-  padding: 7px 16px;
+  border-bottom-color: rgba(0, 0, 0, 0.32);
+  border-radius: 6px;
+  padding: 6px 14px;
   font-family: inherit;
   font-size: 12.5px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background 0.12s var(--ease-fluent), transform 0.08s var(--ease-spring);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
 }
 
 .win11-btn-primary:hover {
-  background: var(--win11-accent-hover);
+  background: #1577cc;
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .win11-btn-primary:active {
-  transform: scale(0.965);
+  background: var(--colorBrandBackgroundPressed);
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .win11-btn-standard {
-  background: var(--win11-surface);
+  background: #23262e;
   color: var(--win11-text-primary);
-  border: 1px solid var(--win11-border);
-  border-radius: var(--win11-radius-control);
-  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom-color: rgba(0, 0, 0, 0.32);
+  border-radius: 6px;
+  padding: 6px 13px;
   font-family: inherit;
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background 0.12s var(--ease-fluent), border-color 0.12s var(--ease-fluent), transform 0.08s var(--ease-spring);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
 }
 
 .win11-btn-standard:hover {
-  background: var(--win11-surface-hover);
-  border-color: var(--win11-border-hover);
+  background: #2c303a;
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .win11-btn-standard:active {
-  transform: scale(0.965);
+  background: #1d2027;
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
 }
 
 .win11-btn-danger {
-  background: var(--win11-status-red);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: var(--win11-radius-control);
-  padding: 6px 14px;
+  background: #c42b31;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom-color: rgba(0, 0, 0, 0.32);
+  border-radius: 6px;
+  padding: 6px 13px;
   font-family: inherit;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background 0.12s var(--ease-fluent), transform 0.08s var(--ease-spring);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
 }
 
 .win11-btn-danger:hover {
-  background: var(--win11-status-red-hover);
+  background: #d4353b;
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .win11-btn-danger:active {
-  transform: scale(0.965);
+  background: #a82227;
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 /* Fluent WinUI 3 Context Menu */
 .win11-context-menu {
   position: fixed;
-  z-index: 5000;
+  z-index: var(--z-toast);
   background: rgba(14, 23, 38, 0.96);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  border: 1px solid var(--win11-stroke);
-  border-radius: var(--win11-radius-card);
-  padding: 5px;
-  min-width: 210px;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  animation: win11Pop 0.12s var(--ease-fluent);
+  backdrop-filter: blur(36px);
+  -webkit-backdrop-filter: blur(36px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 6px;
+  min-width: 215px;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.8), 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  animation: win11Pop 0.14s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
 }
 
@@ -1979,8 +2422,8 @@ button:disabled,
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 12px;
-  border-radius: var(--win11-radius-small);
+  padding: 8px 12px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 550;
   color: var(--win11-text-primary);
@@ -2017,8 +2460,10 @@ button:disabled,
 .win11-dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
-  z-index: 1000;
+  background: rgba(0, 0, 0, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: var(--z-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2031,28 +2476,32 @@ button:disabled,
 }
 
 @keyframes win11Pop {
-  from { opacity: 0; transform: scale(0.97) translateY(8px); }
+  from { opacity: 0; transform: scale(0.96) translateY(12px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .win11-dialog {
-  background: rgba(16, 26, 44, 0.96);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  border: 1px solid var(--win11-stroke);
-  border-radius: var(--win11-radius-card);
+  background: rgba(15, 22, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
   width: 540px;
   max-width: 92vw;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: win11Pop 0.18s var(--ease-fluent);
+  animation: win11Pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.win11-dialog-confirm {
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.68), 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  border-radius: 12px !important;
 }
 
 .win11-dialog-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--win11-stroke);
+  padding: 16px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2065,7 +2514,7 @@ button:disabled,
 }
 
 .win11-dialog-body {
-  padding: 20px;
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -2074,12 +2523,12 @@ button:disabled,
 }
 
 .win11-dialog-footer {
-  padding: 14px 20px;
-  background: rgba(0, 0, 0, 0.15);
-  border-top: 1px solid var(--win11-stroke);
+  padding: 14px 22px;
+  background: rgba(0, 0, 0, 0.24);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
 }
 
 .win11-form-group {
@@ -2095,21 +2544,23 @@ button:disabled,
 }
 
 .win11-form-input, .win11-form-select {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: var(--win11-radius-control);
-  padding: 8px 10px;
+  padding: 9px 12px;
   color: var(--win11-text-primary);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   outline: none;
-  transition: background 0.12s var(--ease-fluent), border-color 0.12s var(--ease-fluent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: background 0.15s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .win11-form-input:focus, .win11-form-select:focus {
-  background: rgba(0, 0, 0, 0.35);
-  border-bottom: 2px solid var(--win11-accent-primary);
+  background: rgba(8, 14, 24, 0.7);
+  border-color: var(--win11-accent);
+  box-shadow: 0 0 0 2px rgba(71, 158, 245, 0.25), inset 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .win11-form-select option {
@@ -2222,59 +2673,605 @@ body.theme-amber {
   --win11-accent-cyan-hover: #f7b955;
 }
 
+/* ==========================================================================
+   Windows 11 Fluent 2 Design System - Light Theme (mode-light)
+   ========================================================================== */
+body.mode-light {
+  color-scheme: light;
+
+  /* 1. Neutral Backgrounds & Layered Surfaces (Light Theme) */
+  --colorNeutralBackground1: #ffffff;
+  --colorNeutralBackground2: #f3f3f3;
+  --colorNeutralBackground3: #eaeaea;
+  --colorNeutralBackground4: #dedede;
+  --colorNeutralBackground5: #ffffff;
+  --colorNeutralBackground6: #f9f9f9;
+  --colorNeutralBackgroundAlpha: rgba(243, 243, 243, 0.94);
+
+  /* Card and Sheet Backgrounds */
+  --colorNeutralCardBackground: #ffffff;
+  --colorNeutralCardBackgroundHover: #f7f7f7;
+  --colorNeutralCardBackgroundPressed: #f0f0f0;
+  --colorNeutralCardBackgroundSelected: #f0f0f0;
+
+  /* 2. Typography & Foreground Tokens */
+  --colorNeutralForeground1: #1a1a1a;
+  --colorNeutralForeground2: #424242;
+  --colorNeutralForeground3: #616161;
+  --colorNeutralForeground4: #8a8a8a;
+  --colorNeutralForegroundDisabled: #b3b3b3;
+  --colorNeutralForegroundInverted: #ffffff;
+
+  /* 3. Stroke Tokens & Hairlines */
+  --colorNeutralStroke1: rgba(0, 0, 0, 0.16);
+  --colorNeutralStroke2: rgba(0, 0, 0, 0.10);
+  --colorNeutralStroke3: rgba(0, 0, 0, 0.06);
+  --colorNeutralStrokeSubtle: rgba(0, 0, 0, 0.06);
+  --colorNeutralStrokeDisabled: rgba(0, 0, 0, 0.04);
+
+  /* 4. Brand & Accent Ramp */
+  --colorBrandBackground: #0067b8;
+  --colorBrandBackgroundHover: #005da6;
+  --colorBrandBackgroundPressed: #005293;
+  --colorBrandForeground1: #0067b8;
+  --colorBrandForeground2: #005da6;
+  --colorBrandStroke1: #0067b8;
+
+  /* Backward Compatibility Mappings */
+  --win11-bg-base: #f3f3f3;
+  --win11-bg-alt: #eaeaea;
+  --win11-pane-bg: rgba(243, 243, 243, 0.94);
+  --win11-surface: #ffffff;
+  --win11-surface-hover: #f7f7f7;
+  --win11-surface-active: #eeeeee;
+
+  --win11-border: rgba(0, 0, 0, 0.10);
+  --win11-border-hover: rgba(0, 0, 0, 0.18);
+  --win11-stroke: rgba(0, 0, 0, 0.07);
+
+  --win11-accent: #0067b8;
+  --win11-accent-primary: #0067b8;
+  --win11-accent-cyan: #0067b8;
+  --win11-accent-cyan-hover: #005da6;
+  --win11-accent-hover: #005da6;
+  --win11-accent-active: #005293;
+
+  --win11-text-primary: #1a1a1a;
+  --win11-text-secondary: #424242;
+  --win11-text-tertiary: #616161;
+  --win11-text-disabled: #b3b3b3;
+}
+
+body.mode-light.theme-blue {
+  --win11-accent: #0056b3;
+  --win11-accent-primary: #0056b3;
+  --win11-accent-hover: #004085;
+  --win11-accent-cyan: #0056b3;
+  --win11-accent-cyan-hover: #004085;
+}
+
+body.mode-light.theme-green {
+  --win11-accent: #107c41;
+  --win11-accent-primary: #107c41;
+  --win11-accent-hover: #0b582e;
+  --win11-accent-cyan: #107c41;
+  --win11-accent-cyan-hover: #0b582e;
+}
+
+body.mode-light.theme-amber {
+  --win11-accent: #b45309;
+  --win11-accent-primary: #b45309;
+  --win11-accent-hover: #92400e;
+  --win11-accent-cyan: #b45309;
+  --win11-accent-cyan-hover: #92400e;
+}
+
+/* Light Mode Overrides for Core Surfaces */
+body.mode-light .app-backdrop-overlay {
+  background: 
+    radial-gradient(100% 70% at 50% 0%, rgba(200, 225, 255, 0.45) 0%, transparent 70%),
+    radial-gradient(120% 90% at 50% 115%, rgba(220, 235, 250, 0.6) 0%, rgba(235, 240, 245, 0.95) 62%),
+    linear-gradient(180deg, #f5f7fa 0%, #e9edf2 100%);
+}
+
+body.mode-light .app-backdrop-overlay::before {
+  mix-blend-mode: multiply;
+  opacity: 0.025;
+}
+
+body.mode-light .win11-titlebar {
+  background: rgba(243, 245, 248, 0.92);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-app-title {
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-caption-btn,
+body.mode-light .win11-icon-btn {
+  color: #424242;
+}
+
+body.mode-light .win11-caption-btn:hover,
+body.mode-light .win11-icon-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #14161b;
+}
+
+body.mode-light .win11-profile-badge {
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-profile-badge:hover {
+  background: rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.16);
+  color: #14161b;
+}
+
+body.mode-light .win11-search-input {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.22);
+  color: #1a1a1a;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+body.mode-light .win11-search-input:focus {
+  background: #ffffff;
+  border-color: var(--win11-accent);
+  box-shadow: 0 0 0 2px rgba(0, 103, 184, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+body.mode-light .search-shortcut-badge {
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: #616161;
+}
+
+body.mode-light .search-clear-btn {
+  background: rgba(0, 0, 0, 0.08);
+  color: #424242;
+}
+
+body.mode-light .search-clear-btn:hover {
+  background: rgba(0, 0, 0, 0.16);
+  color: #14161b;
+}
+
+body.mode-light .win11-nav-pane {
+  background: rgba(240, 243, 247, 0.94);
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-nav-item {
+  color: #424242;
+}
+
+body.mode-light .win11-nav-item:hover {
+  color: #14161b;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+body.mode-light .win11-nav-item.active {
+  color: var(--win11-accent);
+  background: rgba(0, 103, 184, 0.08);
+  font-weight: 700;
+}
+
+body.mode-light .nav-header-label {
+  color: #757575;
+}
+
+body.mode-light .win11-platform-chip {
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: #424242;
+}
+
+body.mode-light .win11-platform-chip:hover {
+  background: rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.16);
+  color: #14161b;
+}
+
+body.mode-light .win11-pivot-button {
+  color: #424242;
+}
+
+body.mode-light .win11-pivot-button:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #14161b;
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-pivot-button.active {
+  color: #14161b;
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-pivot-button#pivot-steam.active {
+  color: #0056b3;
+  background: rgba(0, 86, 179, 0.08);
+  border-color: rgba(0, 86, 179, 0.3);
+}
+
+body.mode-light .win11-pivot-button#pivot-recomp.active {
+  color: #00838f;
+  background: rgba(0, 131, 143, 0.08);
+  border-color: rgba(0, 131, 143, 0.3);
+}
+
+body.mode-light .win11-sort-control {
+  background: rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-sort-control:hover {
+  background: rgba(0, 0, 0, 0.06);
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+body.mode-light .win11-sort-icon {
+  fill: #757575;
+}
+
+body.mode-light .win11-sort-control:hover .win11-sort-icon {
+  fill: #1a1a1a;
+}
+
+body.mode-light .win11-select-compact {
+  color: #424242;
+}
+
+body.mode-light .win11-sort-control:hover .win11-select-compact {
+  color: #14161b;
+}
+
+body.mode-light .win11-select-compact option {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-btn-standard {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.24);
+  color: #1a1a1a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+body.mode-light .win11-btn-standard:hover {
+  background: #f4f4f4;
+  border-color: rgba(0, 0, 0, 0.22);
+}
+
+body.mode-light .win11-btn-standard:active {
+  background: #ebebeb;
+}
+
+body.mode-light .action-play-btn {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.14);
+  color: #1a1a1a;
+}
+
+body.mode-light .action-play-btn:hover {
+  background: var(--colorBrandBackground);
+  border-color: var(--colorBrandBackground);
+  color: #ffffff;
+}
+
+body.mode-light .win11-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-card:hover {
+  border-color: rgba(0, 0, 0, 0.18);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 16px 36px rgba(0, 0, 0, 0.14),
+    0 0 16px rgba(0, 103, 184, 0.1);
+}
+
+body.mode-light .win11-hero-card {
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 20px 48px rgba(0, 0, 0, 0.16);
+}
+
+body.mode-light .win11-dialog-backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+body.mode-light .win11-dialog {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.24), 0 8px 24px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+body.mode-light .win11-dialog-title {
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-dialog-header {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(0, 0, 0, 0.02);
+}
+
+body.mode-light .win11-dialog-footer {
+  background: rgba(0, 0, 0, 0.03);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-form-label {
+  color: #424242;
+}
+
+body.mode-light .win11-form-input,
+body.mode-light .win11-form-select {
+  background: #ffffff;
+  color: #1a1a1a;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+body.mode-light .win11-form-input:focus,
+body.mode-light .win11-form-select:focus {
+  background: #ffffff;
+  border-color: var(--win11-accent);
+  box-shadow: 0 0 0 2px rgba(0, 103, 184, 0.2);
+}
+
+body.mode-light .win11-form-select option {
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-shortcut-table td {
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-shortcut-table tr {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .shortcut-kbd {
+  background: rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.22);
+  color: var(--win11-accent);
+}
+
+body.mode-light .wox-backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+body.mode-light .wox-palette {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: 0 36px 84px rgba(0, 0, 0, 0.24), 0 12px 32px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+body.mode-light .wox-header {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(0, 0, 0, 0.02);
+}
+
+body.mode-light .wox-input {
+  color: #1a1a1a;
+}
+
+body.mode-light .wox-input::placeholder {
+  color: #757575;
+}
+
+body.mode-light .wox-esc-badge {
+  background: rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-bottom: 2px solid rgba(0, 0, 0, 0.2);
+  color: #424242;
+}
+
+body.mode-light .wox-results {
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .wox-item {
+  color: #1a1a1a;
+}
+
+body.mode-light .wox-item:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+body.mode-light .wox-item.active {
+  background: rgba(0, 103, 184, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  border-left: 3px solid var(--win11-accent);
+}
+
+body.mode-light .wox-item-title {
+  color: #1a1a1a;
+}
+
+body.mode-light .wox-item.active .wox-item-title {
+  color: var(--win11-accent);
+}
+
+body.mode-light .wox-item-sub {
+  color: #616161;
+}
+
+body.mode-light .wox-preview-title {
+  color: #1a1a1a;
+}
+
+body.mode-light .wox-preview-desc,
+body.mode-light .wox-preview-meta {
+  color: #616161;
+}
+
+body.mode-light .wox-footer {
+  background: rgba(0, 0, 0, 0.02);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .shortcut-pill {
+  color: #616161;
+}
+
+body.mode-light .shortcut-pill kbd {
+  background: rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-context-menu {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-context-item {
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-context-item:hover {
+  background: rgba(0, 103, 184, 0.08);
+  color: var(--win11-accent);
+}
+
+body.mode-light .win11-context-divider {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-toast {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-left: 3px solid var(--win11-accent);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-dir-card,
+body.mode-light .win11-stat-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+body.mode-light .win11-dir-card:hover,
+body.mode-light .win11-stat-card:hover {
+  background: #fcfcfc;
+  border-color: rgba(0, 0, 0, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-dir-path,
+body.mode-light .win11-stat-card-number,
+body.mode-light .win11-page-title,
+body.mode-light .empty-text {
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-tab-bar {
+  background: rgba(240, 243, 247, 0.92);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-detail-overlay {
+  background: linear-gradient(0deg, #f5f7fa 0%, rgba(245, 247, 250, 0.82) 50%, rgba(245, 247, 250, 0.2) 100%);
+}
+
+body.mode-light .win11-detail-action-bar {
+  background: rgba(255, 255, 255, 0.9);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .win11-stat-value {
+  color: #1a1a1a;
+}
+
+body.mode-light .win11-stat-label,
+body.mode-light .empty-subtext,
+body.mode-light .win11-page-subtitle,
+body.mode-light .win11-stat-card-sub,
+body.mode-light .win11-stat-card-title {
+  color: #616161;
+}
+
+body.mode-light ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+body.mode-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.35);
+}
+
 /* --------------------------------------------------------------------------
    Wox Spotlight Command Palette (Inspired by Wox-launcher/Wox & Raycast)
    -------------------------------------------------------------------------- */
 .wox-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
-  z-index: 3000;
+  background: rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: var(--z-modal);
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 10vh;
+  padding-top: 11vh;
   animation: win11Fade 0.15s var(--ease-fluent);
 }
 
 .wox-palette {
-  background: rgba(14, 23, 39, 0.96);
-  backdrop-filter: blur(36px);
-  -webkit-backdrop-filter: blur(36px);
-  border: 1px solid var(--win11-stroke);
-  border-radius: var(--win11-radius-card);
-  width: 700px;
+  background: rgba(15, 22, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  width: 720px;
   max-width: 92vw;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.68), 0 4px 14px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: win11Pop 0.18s var(--ease-fluent);
+  animation: win11Pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .wox-header {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--win11-stroke);
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(255, 255, 255, 0.02);
 }
 
 .wox-logo-badge {
-  width: 20px;
-  height: 20px;
-  margin-right: 10px;
+  width: 22px;
+  height: 22px;
+  margin-right: 12px;
   flex-shrink: 0;
-  border-radius: 4px;
+  border-radius: 5px;
   object-fit: contain;
 }
 
 .wox-search-icon {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   fill: var(--win11-accent-primary);
-  margin-right: 10px;
+  margin-right: 12px;
   flex-shrink: 0;
 }
 
@@ -2285,8 +3282,9 @@ body.theme-amber {
   outline: none;
   color: #fff;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 550;
+  letter-spacing: -0.01em;
 }
 
 .wox-input::placeholder {
@@ -2296,48 +3294,50 @@ body.theme-amber {
 
 .wox-esc-badge {
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.2);
   color: var(--win11-text-secondary);
   font-size: 10px;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: var(--win11-radius-small);
   cursor: pointer;
 }
 
 .wox-body {
   display: flex;
-  height: 360px;
+  height: 380px;
   overflow: hidden;
 }
 
 .wox-results {
   flex: 1.2;
   overflow-y: auto;
-  padding: 6px;
-  border-right: 1px solid var(--win11-stroke);
+  padding: 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .wox-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: var(--win11-radius-control);
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: background 0.1s var(--ease-fluent), border-color 0.1s var(--ease-fluent);
+  transition: background 0.12s cubic-bezier(0.16, 1, 0.3, 1), transform 0.08s var(--ease-spring);
 }
 
 .wox-item:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .wox-item.active {
-  background: rgba(52, 242, 232, 0.12);
-  border: 1px solid rgba(52, 242, 232, 0.35);
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  border-left: 3px solid var(--win11-accent);
 }
 
 .wox-item-icon {
@@ -2387,7 +3387,7 @@ body.theme-amber {
 
 .wox-item-badge.running {
   background: var(--win11-status-green);
-  color: #000;
+  color: #14161b;
 }
 
 .wox-empty {
@@ -2551,7 +3551,7 @@ body.theme-amber {
   display: flex;
   align-items: center;
   gap: 16px;
-  z-index: 2000;
+  z-index: var(--z-popover);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.15);
   animation: lastwaveSlideUp 0.25s var(--ease-fluent);
   min-width: 460px;
@@ -2654,13 +3654,13 @@ body.theme-amber {
 }
 
 .lastwave-play-btn {
-  border-radius: 999px;
-  padding: 6px 16px;
+  border-radius: 6px;
+  padding: 5px 14px;
   font-size: 11.5px;
 }
 
 .lastwave-play-btn:active {
-  transform: scale(0.96);
+  transform: translateY(1px);
 }
 
 .lastwave-right {
@@ -2710,16 +3710,19 @@ body.theme-amber {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--win11-surface);
-  border: 1px solid var(--win11-border);
-  border-radius: var(--win11-radius-card);
+  background: rgba(14, 22, 38, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
   padding: 14px 18px;
-  transition: background 0.12s;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 16px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s ease, background 0.15s ease, box-shadow 0.2s ease;
 }
 
 .win11-dir-card:hover {
-  background: var(--win11-surface-hover);
-  border-color: var(--win11-border-hover);
+  transform: translateY(-2px);
+  background: rgba(20, 31, 51, 0.85);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 .win11-dir-path {
@@ -2757,13 +3760,21 @@ body.theme-amber {
 }
 
 .win11-stat-card {
-  background: var(--win11-surface);
-  border: 1px solid var(--win11-border);
-  border-radius: var(--win11-radius-card);
+  background: rgba(14, 22, 38, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 16px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s ease, box-shadow 0.2s ease;
+}
+
+.win11-stat-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 .win11-stat-card-title {
@@ -2785,6 +3796,1085 @@ body.theme-amber {
   color: var(--win11-text-secondary);
 }
 
+/* --------------------------------------------------------------------------
+   Windows 11 Modern Segmented Theme Mode Picker in Settings
+   -------------------------------------------------------------------------- */
+.win11-theme-mode-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.theme-mode-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px;
+  background: var(--win11-card-bg);
+  border: 1px solid var(--win11-stroke);
+  border-radius: var(--win11-radius-control);
+  color: var(--win11-text-secondary);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: all 0.18s var(--ease-fluent);
+  outline: none;
+}
+
+.theme-mode-option:hover {
+  background: var(--win11-control-hover);
+  border-color: var(--win11-stroke-strong);
+  color: var(--win11-text-primary);
+}
+
+.theme-mode-option.selected {
+  background: rgba(76, 194, 255, 0.12);
+  border-color: var(--win11-accent);
+  color: var(--win11-text-primary);
+  box-shadow: 0 0 0 1px var(--win11-accent), inset 0 0 12px rgba(76, 194, 255, 0.1);
+  font-weight: 600;
+}
+
+body.mode-light .theme-mode-option.selected {
+  background: rgba(0, 120, 212, 0.12);
+  border-color: var(--win11-accent);
+}
+
+.theme-mode-icon {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  transition: transform 0.18s var(--ease-fluent);
+}
+
+.theme-mode-option:hover .theme-mode-icon {
+  transform: scale(1.1);
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 Rich Gaming Activity & Metrics Dashboard
+   -------------------------------------------------------------------------- */
+.activity-dashboard-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-top: 24px;
+}
+
+.activity-dashboard-columns {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 20px;
+}
+
+@media (max-width: 1060px) {
+  .activity-dashboard-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.activity-card {
+  background: rgba(14, 22, 38, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--win11-radius-card);
+  padding: 20px 24px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 20px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.activity-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 12px;
+}
+
+.activity-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.2px;
+}
+
+.activity-card-title svg {
+  width: 18px;
+  height: 18px;
+  fill: var(--win11-accent);
+}
+
+.activity-card-subtitle {
+  font-size: 11.5px;
+  color: var(--win11-text-tertiary);
+}
+
+/* Playtime Leaderboard Rows */
+.activity-leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.activity-rank-row {
+  display: grid;
+  grid-template-columns: 36px 48px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-radius: var(--win11-radius-control);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: all 0.2s var(--ease-fluent);
+}
+
+.activity-rank-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  transform: translateX(3px);
+}
+
+.activity-rank-badge {
+  font-size: 12px;
+  font-weight: 750;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--win11-text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.activity-rank-badge.rank-1 {
+  background: linear-gradient(135deg, #ffd700, #ffaa00);
+  color: #111;
+  box-shadow: 0 2px 8px rgba(255, 215, 0, 0.4);
+}
+
+.activity-rank-badge.rank-2 {
+  background: linear-gradient(135deg, #e0e0e0, #a0a0a0);
+  color: #111;
+  box-shadow: 0 2px 8px rgba(220, 220, 220, 0.3);
+}
+
+.activity-rank-badge.rank-3 {
+  background: linear-gradient(135deg, #cd7f32, #a05a20);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(205, 127, 50, 0.3);
+}
+
+.activity-rank-poster {
+  width: 46px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.activity-rank-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.activity-rank-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.activity-rank-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--win11-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-rank-bar-bg {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.activity-rank-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--win11-accent), #4cc2ff);
+  border-radius: 999px;
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.activity-rank-hours {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.activity-rank-hours-val {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+}
+
+.activity-rank-hours-sub {
+  font-size: 11px;
+  color: var(--win11-text-tertiary);
+}
+
+/* Sidebar Insights & Distribution */
+.activity-metric-pill-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.activity-metric-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: var(--win11-radius-control);
+}
+
+.activity-metric-item-label {
+  font-size: 12.5px;
+  color: var(--win11-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.activity-metric-item-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+}
+
+/* Catalog Showcase Grid */
+.activity-catalog-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.activity-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 14px;
+}
+
+.activity-catalog-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(14, 22, 38, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--win11-radius-card);
+  padding: 8px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-fluent);
+  position: relative;
+  overflow: hidden;
+}
+
+.activity-catalog-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.activity-catalog-cover {
+  width: 100%;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.activity-catalog-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--win11-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+
+.activity-catalog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 2px 2px 2px;
+}
+
+.activity-catalog-meta .win11-platform-chip.small {
+  font-size: 9.5px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.activity-catalog-time {
+  font-size: 10.5px;
+  color: var(--win11-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  text-align: right;
+}
+
+/* Light Mode Overrides for Activity Dashboard */
+body.mode-light .activity-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+body.mode-light .activity-card-header {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .activity-rank-row {
+  background: #f8f9fa;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .activity-rank-row:hover {
+  background: #f0f2f5;
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+body.mode-light .activity-rank-title,
+body.mode-light .activity-rank-hours-val,
+body.mode-light .activity-metric-item-val,
+body.mode-light .activity-catalog-title {
+  color: #1a1a1a;
+}
+
+body.mode-light .activity-rank-bar-bg {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .activity-metric-item {
+  background: #f8f9fa;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .activity-catalog-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .activity-catalog-card:hover {
+  border-color: rgba(0, 0, 0, 0.18);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+/* ==========================================================================
+   GOG Galaxy 2.0-Inspired Overview & Activity Hub (Fluent 2 Windows 11)
+   ========================================================================== */
+
+/* 1. Spotlight Rows (Recently Played by Me & Discoveries) */
+.activity-spotlight-section {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.activity-spotlight-group {
+  flex: 1;
+  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+.activity-spotlight-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--win11-text-tertiary);
+  margin-bottom: 12px;
+}
+
+.activity-spotlight-cards {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+
+.activity-spotlight-card {
+  width: 148px;
+  flex-shrink: 0;
+  border-radius: var(--win11-radius-card);
+  overflow: hidden;
+  background: rgba(14, 22, 38, 0.65);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.22s var(--ease-fluent), box-shadow 0.22s var(--ease-fluent), border-color 0.22s var(--ease-fluent);
+  display: flex;
+  flex-direction: column;
+}
+
+.activity-spotlight-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--win11-accent);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+.activity-spotlight-poster-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2/3;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.activity-spotlight-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.28s var(--ease-fluent);
+}
+
+.activity-spotlight-card:hover .activity-spotlight-poster {
+  transform: scale(1.05);
+}
+
+.activity-spotlight-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.activity-spotlight-avatar-row {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.activity-spotlight-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #0e1626;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  object-fit: cover;
+  background: var(--win11-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.activity-spotlight-info {
+  padding: 8px 10px;
+  background: rgba(10, 16, 28, 0.85);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.activity-spotlight-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--win11-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-spotlight-sub {
+  font-size: 10px;
+  color: var(--win11-text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+  min-width: 0;
+}
+
+.activity-spotlight-sub > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.activity-spotlight-sub .activity-status-ok {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 2. Three-Metric Distribution Bar Charts */
+.activity-barchart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.activity-barchart-card {
+  background: rgba(14, 22, 38, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--win11-radius-card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.activity-barchart-card:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.barchart-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.barchart-metric-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.barchart-metric-accent {
+  font-weight: 700;
+}
+
+.barchart-metric-accent.purple {
+  color: #c77dff;
+}
+
+.barchart-metric-accent.green {
+  color: #2ed573;
+}
+
+.barchart-metric-accent.amber {
+  color: #ffa502;
+}
+
+.barchart-metric-total {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--win11-text-tertiary);
+}
+
+.barchart-bars-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  height: 110px;
+  padding: 10px 4px 0 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 10px;
+}
+
+.barchart-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  max-width: 52px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.barchart-col-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+  margin-bottom: 4px;
+}
+
+.barchart-track {
+  width: 28px;
+  height: 60px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px 4px 0 0;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.barchart-fill {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  min-height: 4px;
+}
+
+.barchart-fill.purple {
+  background: linear-gradient(180deg, #c77dff 0%, #7b2cbf 100%);
+  box-shadow: 0 0 10px rgba(157, 78, 221, 0.35);
+}
+
+.barchart-fill.green {
+  background: linear-gradient(180deg, #2ed573 0%, #10ac84 100%);
+  box-shadow: 0 0 10px rgba(46, 213, 115, 0.35);
+}
+
+.barchart-fill.amber {
+  background: linear-gradient(180deg, #ffa502 0%, #e67e22 100%);
+  box-shadow: 0 0 10px rgba(255, 165, 2, 0.35);
+}
+
+.barchart-col-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--win11-text-secondary);
+  margin-top: 8px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* 3. Recent Activity & Catalog Ledger Table */
+.activity-ledger-card {
+  background: rgba(14, 22, 38, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--win11-radius-card);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 24px;
+}
+
+.activity-ledger-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.activity-ledger-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.activity-ledger-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+}
+
+.activity-ledger-subtitle {
+  font-size: 11.5px;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-view-toggle {
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.activity-view-toggle-btn {
+  background: transparent;
+  border: none;
+  color: var(--win11-text-secondary);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.activity-view-toggle-btn.active {
+  background: var(--win11-accent);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.activity-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.activity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.activity-table th {
+  text-align: left;
+  padding: 10px 16px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--win11-text-tertiary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.activity-table th.center {
+  text-align: center;
+}
+
+.activity-table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  vertical-align: middle;
+  color: var(--win11-text-primary);
+  white-space: nowrap;
+}
+
+.activity-table tbody tr {
+  transition: background 0.12s ease;
+}
+
+.activity-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.activity-title-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.activity-mini-cover {
+  width: 28px;
+  height: 38px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.activity-title-name {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--win11-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+  transition: color 0.15s ease;
+}
+
+.activity-title-cell:hover .activity-title-name {
+  color: var(--win11-accent);
+}
+
+.activity-progress-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100px;
+}
+
+.activity-progress-bar-track {
+  flex: 1;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.activity-progress-bar-fill {
+  height: 100%;
+  background: var(--win11-accent);
+  border-radius: 2px;
+}
+
+.activity-progress-pct {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--win11-text-secondary);
+  width: 32px;
+  text-align: right;
+}
+
+.activity-hours-cell {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--win11-text-secondary);
+}
+
+.activity-stars-cell {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.activity-star-icon {
+  width: 14px;
+  height: 14px;
+  fill: rgba(255, 255, 255, 0.15);
+  transition: fill 0.15s ease, transform 0.12s ease;
+}
+
+.activity-star-icon.filled {
+  fill: #f1c40f;
+}
+
+.activity-star-icon:hover {
+  transform: scale(1.2);
+}
+
+.activity-tags-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tag-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.tag-badge.now-playing {
+  background: rgba(0, 120, 212, 0.18);
+  color: #60cdff;
+  border: 1px solid rgba(0, 120, 212, 0.35);
+}
+
+.tag-badge.favorite {
+  background: rgba(235, 87, 87, 0.15);
+  color: #ff6b6b;
+  border: 1px solid rgba(235, 87, 87, 0.35);
+}
+
+.tag-badge.next-to-play {
+  background: rgba(242, 153, 74, 0.15);
+  color: #f2994a;
+  border: 1px solid rgba(242, 153, 74, 0.35);
+}
+
+.tag-badge.platform {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--win11-text-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.status-installed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--win11-text-secondary);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2ed573;
+  box-shadow: 0 0 6px rgba(46, 213, 115, 0.6);
+}
+
+.action-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: #23262e;
+  color: var(--colorNeutralForeground1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.action-play-btn:hover {
+  background: var(--colorBrandBackground);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+/* Light Mode Overrides for GOG Galaxy Hub Components */
+body.mode-light .activity-spotlight-card {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+body.mode-light .activity-spotlight-info {
+  background: #ffffff;
+  border-top-color: rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .activity-spotlight-title {
+  color: #1a1a1a;
+}
+
+body.mode-light .activity-spotlight-avatar {
+  border-color: #ffffff;
+}
+
+body.mode-light .activity-barchart-card {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+body.mode-light .barchart-metric-total {
+  color: #777777;
+}
+
+body.mode-light .barchart-col-count {
+  color: #1a1a1a;
+}
+
+body.mode-light .barchart-track {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+body.mode-light .barchart-bars-row {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .barchart-col-label {
+  color: #555555;
+}
+
+body.mode-light .activity-ledger-card {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+body.mode-light .activity-ledger-toolbar {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .activity-table th {
+  background: #f8f9fa;
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+  color: #666666;
+}
+
+body.mode-light .activity-table td {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+  color: #1a1a1a;
+}
+
+body.mode-light .activity-table tbody tr:hover {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+body.mode-light .activity-title-name {
+  color: #1a1a1a;
+}
+
+body.mode-light .activity-star-icon {
+  fill: rgba(0, 0, 0, 0.12);
+}
+
+body.mode-light .activity-star-icon.filled {
+  fill: #f1c40f;
+}
+
+body.mode-light .tag-badge.platform {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.08);
+  color: #555555;
+}
+
+body.mode-light .activity-view-toggle {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+body.mode-light .activity-view-toggle-btn {
+  color: #555555;
+}
+
+body.mode-light .activity-view-toggle-btn.active {
+  background: var(--win11-accent);
+  color: #ffffff;
+}
+
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
@@ -2793,27 +4883,35 @@ body.theme-amber {
 /* Toast */
 .toast-container {
   position: fixed;
-  bottom: 20px;
-  right: 20px;
-  z-index: 4000;
+  bottom: 24px;
+  right: 24px;
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  pointer-events: none;
 }
 
 .win11-toast {
-  background: rgba(16, 26, 44, 0.96);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(244, 248, 252, 0.12);
+  pointer-events: auto;
+  background: rgba(14, 23, 39, 0.96);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-left: 3px solid var(--win11-accent);
-  border-radius: var(--win11-radius-control);
-  padding: 12px 16px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
-  min-width: 260px;
+  border-radius: 12px;
+  padding: 12px 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  min-width: 280px;
   display: flex;
   align-items: center;
   gap: 12px;
+  animation: win11ToastSlide 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes win11ToastSlide {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 /* Empty State */
@@ -2856,6 +4954,98 @@ body.theme-amber {
   line-height: 1.5;
 }
 
+/* ==========================================================================
+   Windows 11 / Microsoft Store Fluent Motion System
+   ========================================================================== */
+
+/* Windows Store Entrance Navigation Transition (EntranceNavigationTransitionInfo) */
+@keyframes win11StoreEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Windows Store Drill-In Navigation Transition (DrillInNavigationTransitionInfo) */
+@keyframes win11DrillIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.985) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Windows Store Staggered Card Entrance */
+@keyframes win11CardEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* View Containers Entrance */
+.win11-shelf,
+.win11-page-container,
+.win11-view-enter {
+  animation: win11StoreEntrance 240ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  will-change: transform, opacity;
+}
+
+.win11-detail-view {
+  animation: win11DrillIn 260ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  will-change: transform, opacity;
+}
+
+/* Game Cards Staggered Reveal */
+.game-grid-win11 .win11-card:not(.skeleton) {
+  animation: win11CardEntrance 260ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  animation-delay: calc(var(--card-idx, 0) * 16ms);
+  will-change: transform, opacity;
+}
+
+/* Instant render on active search to prevent keystroke delay */
+.win11-shelf.is-searching,
+.win11-shelf.is-searching .win11-card {
+  animation: none !important;
+}
+
+/* Directory & Stats Cards Staggered Reveal */
+.win11-dir-card {
+  animation: win11StoreEntrance 250ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  animation-delay: calc(var(--item-idx, 0) * 20ms);
+  will-change: transform, opacity;
+}
+
+.win11-stat-card {
+  animation: win11StoreEntrance 250ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  animation-delay: calc(var(--item-idx, 0) * 25ms);
+  will-change: transform, opacity;
+}
+
+/* Back to Library Button Hover Polish */
+#btn-detail-back {
+  transition: background 0.15s var(--ease-fluent), transform 0.1s var(--ease-spring), border-color 0.15s ease;
+}
+
+#btn-detail-back:hover {
+  transform: translateX(-3px);
+}
+
+#btn-detail-back:active {
+  transform: scale(0.96) translateX(-3px);
+}
+
 /* Accessibility: Windows 11 Reduced Motion Override */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -2866,3 +5056,639 @@ body.theme-amber {
   }
 }
 
+/* ==========================================================================
+   Steam-like Settings Dialog Architecture & DS4Windows / Macro UI
+   ========================================================================== */
+
+.steam-settings-dialog {
+  width: 920px !important;
+  max-width: 95vw !important;
+  height: 640px !important;
+  max-height: 88vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.steam-settings-header {
+  padding: 14px 22px;
+  background: rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid var(--win11-subtle-stroke);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.steam-settings-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.steam-settings-sidebar {
+  width: 230px;
+  min-width: 230px;
+  background: rgba(0, 0, 0, 0.28);
+  border-right: 1px solid var(--win11-subtle-stroke);
+  padding: 12px 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.steam-settings-sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.steam-settings-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.steam-settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--win11-text-secondary);
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  background: transparent;
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  text-align: left;
+  width: 100%;
+  transition: all 0.14s var(--ease-fluent);
+  user-select: none;
+}
+
+.steam-settings-nav-item svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.steam-settings-nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.steam-settings-nav-item:hover svg {
+  opacity: 1;
+}
+
+.steam-settings-nav-item.active {
+  background: rgba(52, 242, 232, 0.12);
+  color: #fff;
+  font-weight: 650;
+  border-left-color: var(--win11-accent);
+}
+
+.steam-settings-nav-item.active svg {
+  color: var(--win11-accent);
+  opacity: 1;
+}
+
+.steam-settings-content {
+  flex: 1;
+  padding: 24px 28px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: win11StoreEntrance 0.22s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+.steam-settings-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.steam-settings-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+.steam-section-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+  margin: 0 0 4px 0;
+}
+
+.steam-section-desc {
+  font-size: 12.5px;
+  color: var(--win11-text-secondary);
+  line-height: 1.45;
+  margin: 0 0 14px 0;
+}
+
+.steam-card {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--win11-subtle-stroke);
+  border-radius: var(--win11-radius-control);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* DS4Windows Controller Box & Badges */
+.ds4-device-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--win11-subtle-stroke);
+  border-radius: 8px;
+  padding: 14px 18px;
+  margin-bottom: 10px;
+}
+
+.ds4-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(16, 124, 65, 0.2);
+  color: #6ccb5f;
+  border: 1px solid rgba(16, 124, 65, 0.4);
+}
+
+.ds4-status-pill.bluetooth {
+  background: rgba(0, 120, 212, 0.2);
+  color: #60cdff;
+  border-color: rgba(0, 120, 212, 0.4);
+}
+
+.ds4-color-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-spring);
+}
+
+.ds4-color-swatch:hover {
+  transform: scale(1.15);
+}
+
+/* Macro Mapping Table */
+.macro-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.macro-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--win11-text-tertiary);
+  border-bottom: 1px solid var(--win11-subtle-stroke);
+}
+
+.macro-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--win11-text-primary);
+}
+
+.macro-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: 'Consolas', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--win11-accent);
+}
+
+/* Light Mode Overrides for Steam Settings */
+body.mode-light .steam-settings-header {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+body.mode-light .steam-settings-sidebar {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+body.mode-light .steam-card {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+body.mode-light .ds4-device-box {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+body.mode-light .macro-table td {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+
+
+
+/* ==========================================================================
+   Taste-Skill & Redesign-Skill Hardening Layer
+   - Systemic typography balance, tabular numerals, GPU-composited charts
+   - Fixed micro-grain tactile texture (zero scroll repaint)
+   - Liquid Glass 1px inner refraction & semantic button navigation
+   ========================================================================== */
+
+.skip-link {
+  position: fixed;
+  top: -64px;
+  left: 16px;
+  z-index: var(--z-toast);
+  padding: 8px 14px;
+  background: var(--colorBrandBackground);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 6px;
+  text-decoration: none;
+  transition: transform 0.2s var(--ease-fluent);
+}
+
+.skip-link:focus {
+  transform: translateY(76px);
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.app-grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-base);
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+}
+
+body.mode-light .app-grain-overlay {
+  opacity: 0.022;
+  background-image: radial-gradient(rgba(20, 22, 27, 0.45) 0.5px, transparent 0.5px);
+}
+
+/* Tabular numerals & balanced display headlines */
+.tabular-num,
+.win11-stat-card-number,
+.barchart-col-count,
+.activity-hours-cell,
+.activity-progress-pct,
+.activity-rank-hours-val,
+.activity-rank-hours-sub,
+#lastwave-timer {
+  font-variant-numeric: tabular-nums;
+}
+
+.win11-page-title,
+.win11-hero-title,
+.steam-game-title {
+  text-wrap: balance;
+}
+
+.win11-page-subtitle,
+.steam-about-text {
+  max-width: 65ch;
+  line-height: 1.55;
+}
+
+/* Semantic <button> navigation items */
+.win11-nav-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+button.win11-nav-item {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+}
+
+/* Utility & Icon Primitives (replaces inline styles) */
+.is-hidden {
+  display: none;
+}
+
+.text-right {
+  text-align: right;
+}
+
+.main-content-host {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.icon-16 {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.icon-12 {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.icon-8-stroke {
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.icon-10-min {
+  width: 10px;
+  height: 1px;
+  fill: currentColor;
+}
+
+.icon-10-stroke {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+}
+
+.win11-mt-10 {
+  margin-top: 10px;
+}
+
+.win11-text-danger {
+  color: var(--colorStatusDangerForeground1);
+}
+
+.win11-list-cover {
+  width: 40px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: var(--win11-radius-small);
+  border: 1px solid var(--win11-stroke);
+}
+
+.wox-tag-accent {
+  color: var(--win11-accent);
+}
+
+/* Directories View Helpers */
+.win11-preset-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.win11-btn-preset-steam {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  border-color: rgba(71, 158, 245, 0.32);
+}
+
+.win11-btn-preset-steam .win11-btn-icon {
+  fill: var(--colorBrandForeground1);
+}
+
+.win11-btn-preset-accent {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  border-color: rgba(52, 242, 232, 0.3);
+}
+
+.win11-btn-preset-accent .win11-btn-icon {
+  fill: var(--win11-accent);
+}
+
+/* Activity View Calibrated Single-Accent GPU Charts & Helpers */
+.win11-stats-grid-auto {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.win11-stat-title-truncate {
+  font-size: 18px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.win11-stat-denom {
+  font-size: 14px;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-spotlight-played {
+  flex: 1.1;
+}
+
+.activity-spotlight-catalog {
+  flex: 1.9;
+}
+
+.activity-label-accent {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--win11-accent);
+}
+
+.activity-label-muted {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-status-ok {
+  color: var(--colorStatusSuccessForeground1);
+}
+
+.activity-empty-hint {
+  color: var(--win11-text-tertiary);
+  font-size: 12.5px;
+  padding: 20px 0;
+}
+
+.activity-empty-hint.center {
+  text-align: center;
+}
+
+.activity-empty-cell {
+  text-align: center;
+  padding: 36px;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-toolbar-icon {
+  width: 18px;
+  height: 18px;
+  fill: var(--win11-accent);
+}
+
+.activity-btn-svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+
+.action-play-svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+
+.activity-title-dev {
+  font-size: 10.5px;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-grid-pad {
+  padding: 16px;
+}
+
+/* GPU-Composited Bar & Progress Fills (zero height/width animation) */
+.barchart-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom center;
+  transform: scaleY(var(--bar-scale, 0));
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.barchart-fill.primary {
+  background: linear-gradient(180deg, var(--colorBrandForeground1) 0%, var(--colorBrandBackground) 100%);
+}
+
+.barchart-fill.green {
+  background: linear-gradient(180deg, #54b054 0%, #2d7d46 100%);
+}
+
+.barchart-fill.neutral {
+  background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+}
+
+.barchart-metric-accent.primary {
+  color: var(--colorBrandForeground1);
+}
+
+.barchart-metric-accent.neutral {
+  color: var(--colorNeutralForeground2);
+}
+
+.activity-progress-bar-fill,
+.activity-rank-bar-fill {
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--progress-scale, 0));
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.eco-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.eco-dot.eco-steam { background: var(--colorBrandForeground1); }
+.eco-dot.eco-recomp { background: #38bdf8; }
+.eco-dot.eco-native { background: var(--colorStatusSuccessForeground1); }
+.eco-dot.eco-unplayed { background: var(--colorNeutralForeground3); }
+
+/* Liquid Glass Refraction Rim on Elevated Surfaces */
+.win11-dialog,
+.wox-palette,
+.lastwave-bar,
+.win11-context-menu {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 24px 60px rgba(6, 10, 18, 0.62);
+}
+
+/* Compact Card Density Switcher (S / M / L) */
+.win11-density-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.win11-density-btn {
+  background: transparent;
+  border: none;
+  color: var(--win11-text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  width: 24px;
+  height: 22px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.win11-density-btn:hover {
+  color: var(--win11-text-primary);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.win11-density-btn.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--win11-text-primary);
+}
+
+body.mode-light .win11-density-group {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.09);
+}
+
+body.mode-light .win11-density-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .win11-density-btn.active {
+  background: #ffffff;
+  color: #14161b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Restrained tactile press feedback across interactive controls */
+.win11-btn-primary:active,
+.win11-btn-standard:active,
+.win11-btn-danger:active,
+.win11-nav-item:active,
+.action-play-btn:active {
+  transform: translateY(1px);
+}

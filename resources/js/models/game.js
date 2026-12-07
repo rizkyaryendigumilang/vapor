@@ -3,17 +3,25 @@
  */
 export class Game {
   constructor(data = {}) {
+    const normalizeUrl = (url) => {
+      if (!url || typeof url !== 'string') return '';
+      return url.replace('shared.cloudflare.steamstatic.com', 'shared.steamstatic.com');
+    };
+
     this.id = data.id || `game_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     this.title = data.title || 'Untitled Game';
     this.cleanTitle = data.cleanTitle || this.title;
     this.folderPath = data.folderPath || '';
     this.executablePath = data.executablePath || '';
     this.availableExecutables = data.availableExecutables || [];
-    this.appId = data.appId || null;
-    this.coverUrl = data.coverUrl || '';
-    this.bannerUrl = data.bannerUrl || '';
-    this.logoUrl = data.logoUrl || '';
-    this.iconUrl = data.iconUrl || '';
+    this.appId = data.appId || data.steamAppId || null;
+    this.coverUrl = normalizeUrl(data.coverUrl);
+    this.bannerUrl = normalizeUrl(data.bannerUrl);
+    this.remoteCoverUrl = normalizeUrl(data.remoteCoverUrl);
+    this.remoteBannerUrl = normalizeUrl(data.remoteBannerUrl);
+    this.localCoverPath = data.localCoverPath || '';
+    this.logoUrl = normalizeUrl(data.logoUrl);
+    this.iconUrl = normalizeUrl(data.iconUrl);
     this.description = data.description || '';
     this.genres = data.genres || [];
     this.developer = data.developer || 'Unknown Developer';
@@ -23,7 +31,22 @@ export class Game {
     this.lastPlayed = data.lastPlayed || null; // ISO string
     this.isFavorite = Boolean(data.isFavorite);
     this.launchArgs = data.launchArgs || '';
+    this.launchPreset = data.launchPreset || 'default';
     this.runAsAdmin = Boolean(data.runAsAdmin);
+    this.emulatorType = data.emulatorType || 'Native Standalone Executable';
+    this.source = data.source || data.sourcePlatform || 'standalone'; // 'standalone' | 'steam' | 'recomp'
+    this.sourcePlatform = this.source;
+    this.steamAppId = this.appId;
+    this.recompAppId = data.recompAppId || null;
+    this.controllerProfileId = data.controllerProfileId || 'default';
+    this.macroSchemeId = data.macroSchemeId || 'turbo_attack';
+    this.autoApplyControls = data.autoApplyControls !== false;
+    this.savePath = data.savePath || '';
+    this.saveSnapshots = data.saveSnapshots || [];
+    this.userRating = Number(data.userRating) || 0;
+    this.userTags = Array.isArray(data.userTags) ? data.userTags : [];
+    this.performanceProfile = data.performanceProfile || null;
+    this.performanceLogs = Array.isArray(data.performanceLogs) ? data.performanceLogs.slice(0, 50) : [];
     this.addedAt = data.addedAt || new Date().toISOString();
   }
 
@@ -62,6 +85,9 @@ export class Game {
       appId: this.appId,
       coverUrl: this.coverUrl,
       bannerUrl: this.bannerUrl,
+      remoteCoverUrl: this.remoteCoverUrl,
+      remoteBannerUrl: this.remoteBannerUrl,
+      localCoverPath: this.localCoverPath,
       logoUrl: this.logoUrl,
       iconUrl: this.iconUrl,
       description: this.description,
@@ -73,7 +99,22 @@ export class Game {
       lastPlayed: this.lastPlayed,
       isFavorite: this.isFavorite,
       launchArgs: this.launchArgs,
+      launchPreset: this.launchPreset,
       runAsAdmin: this.runAsAdmin,
+      emulatorType: this.emulatorType,
+      source: this.source,
+      sourcePlatform: this.source,
+      steamAppId: this.appId,
+      recompAppId: this.recompAppId,
+      controllerProfileId: this.controllerProfileId,
+      macroSchemeId: this.macroSchemeId,
+      autoApplyControls: this.autoApplyControls,
+      savePath: this.savePath,
+      saveSnapshots: this.saveSnapshots,
+      userRating: this.userRating,
+      userTags: this.userTags,
+      performanceProfile: this.performanceProfile,
+      performanceLogs: this.performanceLogs.slice(0, 50),
       addedAt: this.addedAt
     };
   }

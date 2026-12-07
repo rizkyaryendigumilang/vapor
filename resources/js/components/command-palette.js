@@ -2,30 +2,55 @@
  * Vapor UI - Wox Command Palette Component
  * (Inspired by Wox-launcher/Wox & Raycast Spotlight)
  * Features floating spotlight input, fuzzy game matching, split preview panel,
+ * prefix action commands (>play, >saves, >folder, >rescan, >stats, >add, >settings),
  * and keyboard-first action shortcuts.
  * Strictly unslopped: authentic SVGs, zero emoji.
  */
 
 import { storageService } from '../services/storage.js';
 import { launcherService } from '../services/launcher.js';
+import { escapeHtml, safeUrl } from '../utils/sanitize.js';
 
 export class CommandPaletteComponent {
-  constructor({ containerId, onSelectGame, onLaunchGame }) {
+  constructor({ containerId, onSelectGame, onLaunchGame, onTriggerAction }) {
     this.container = document.getElementById(containerId);
     this.onSelectGame = onSelectGame;
     this.onLaunchGame = onLaunchGame;
+    this.onTriggerAction = onTriggerAction;
 
     this.isOpen = false;
     this.selectedIndex = 0;
     this.filteredGames = [];
     this.searchQuery = '';
+    this.isActionCommandMode = false;
+    this.actionCommands = [
+      { id: 'play', title: '>play', desc: 'Launch or toggle the highlighted game process' },
+      { id: 'steam', title: '>steam', desc: 'Launch installed Steam desktop client' },
+      { id: 'recomp', title: '>recomp', desc: 'Launch installed RecompLauncher desktop client' },
+      { id: 'scan-steam', title: '>scan-steam', desc: 'Auto-detect and scan Steam library folders' },
+      { id: 'scan-d', title: '>scan-d', desc: 'Open folder scanner for standalone game drives' },
+      { id: 'saves', title: '>saves', desc: 'Open save backup snapshots and AppData directory' },
+      { id: 'folder', title: '>folder', desc: 'Open game installation folder in Explorer' },
+      { id: 'rescan', title: '>rescan', desc: 'Rescan all configured library folders' },
+      { id: 'stats', title: '>stats', desc: 'View gaming activity metrics and play time' },
+      { id: 'add', title: '>add', desc: 'Add new game or library directory' },
+      { id: 'perf', title: '>perf', desc: 'Hardware diagnostics, bottleneck radar & game optimizer' },
+      { id: 'diagnostics', title: '>diagnostics', desc: 'Inspect system CPU, GPU, VRAM, and storage health' },
+      { id: 'profile', title: '>profile', desc: 'Switch security profile role (Owner / User Luar)' },
+      { id: 'theme', title: '>theme', desc: 'Toggle Light / Dark mode color scheme (Ctrl + D)' },
+      { id: 'settings', title: '>settings', desc: 'Open Vapor preferences and configurations' }
+    ];
+    this.filteredActions = [];
   }
 
   open() {
     this.isOpen = true;
+    this._isRendered = false;
     this.selectedIndex = 0;
     this.searchQuery = '';
+    this.isActionCommandMode = false;
     this.filteredGames = storageService.getAllGames();
+    this.filteredActions = this.actionCommands;
     this.render();
     
     setTimeout(() => {
@@ -39,6 +64,7 @@ export class CommandPaletteComponent {
 
   close() {
     this.isOpen = false;
+    this._isRendered = false;
     if (this.container) {
       this.container.innerHTML = '';
     }
@@ -49,10 +75,121 @@ export class CommandPaletteComponent {
     else this.open();
   }
 
+  getResultsHtml() {
+    if (this.isActionCommandMode) {
+      if (this.filteredActions.length === 0) {
+        return `
+          <div class="wox-empty">
+            <span>No action matching "${this.searchQuery}"</span>
+          </div>
+        `;
+      }
+      return this.filteredActions.map((act, idx) => {
+        const active = idx === this.selectedIndex;
+        return `
+          <div class="wox-item ${active ? 'active' : ''}" data-type="action" data-index="${idx}">
+            <div class="wox-item-info">
+              <div class="wox-item-title" style="color: var(--win11-accent); font-weight: 600;">${act.title}</div>
+              <div class="wox-item-sub">${act.desc}</div>
+            </div>
+            <span class="wox-item-badge">Action</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    if (this.filteredGames.length === 0) {
+      return `
+        <div class="wox-empty">
+          <span>No games found matching "${this.searchQuery}"</span>
+        </div>
+      `;
+    }
+
+    return this.filteredGames.map((game, idx) => {
+      const active = idx === this.selectedIndex;
+      const gameRunning = launcherService.isGameRunning(game.id);
+      return `
+        <div class="wox-item ${active ? 'active' : ''}" data-type="game" data-index="${idx}">
+          <img class="wox-item-icon" src="${safeUrl(game.coverUrl, '/icons/fluent_logo.png')}" onerror="this.src='/icons/fluent_logo.png'" alt="${escapeHtml(game.title)} cover" />
+          <div class="wox-item-info">
+            <div class="wox-item-title">${escapeHtml(game.title)}</div>
+            <div class="wox-item-sub">${(game.executablePath || '').replace(/^.*[\\\/]/, '')} &bull; ${game.formattedPlaytime}</div>
+          </div>
+          ${gameRunning ? '<span class="wox-item-badge running">Running</span>' : '<span class="wox-item-badge">x64</span>'}
+        </div>
+      `;
+    }).join('');
+  }
+
+  getPreviewHtml(selectedGame, isRunning) {
+    if (this.isActionCommandMode) {
+      return `
+        <div class="wox-preview-content" style="padding: 24px;">
+          <h3 class="wox-preview-title">Wox Action Command</h3>
+          <div class="wox-preview-developer">Execute launcher routines instantly</div>
+          <div style="margin-top: 14px; font-size: 12px; color: var(--win11-text-secondary); line-height: 1.6;">
+            Press <kbd style="background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px;">↵ Enter</kbd> to execute the selected command.
+          </div>
+        </div>
+      `;
+    }
+
+    if (!selectedGame) {
+      return `
+        <div class="wox-preview-empty">
+          <span>Select a game to view details and launch</span>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="wox-preview-cover-wrapper">
+        <img class="wox-preview-cover" src="${safeUrl(selectedGame.coverUrl, '/icons/fluent_logo.png')}" onerror="this.src='/icons/fluent_logo.png'" alt="${escapeHtml(selectedGame.title)} cover preview" />
+      </div>
+
+      <div class="wox-preview-content">
+        <h3 class="wox-preview-title">${escapeHtml(selectedGame.title)}</h3>
+        <div class="wox-preview-developer">${escapeHtml(selectedGame.developer || 'Standalone PC Game')}</div>
+        
+        <div class="wox-preview-tags">
+          ${(selectedGame.genres || []).slice(0, 3).map(g => `<span class="wox-preview-tag">${escapeHtml(g)}</span>`).join('')}
+          <span class="wox-preview-tag wox-tag-accent">Native x64</span>
+        </div>
+
+        <div class="wox-preview-stats">
+          <div class="wox-stat-item">
+            <span class="stat-lbl">Play Time</span>
+            <span class="stat-val">${selectedGame.formattedPlaytime}</span>
+          </div>
+          <div class="wox-stat-item">
+            <span class="stat-lbl">Status</span>
+            <span class="stat-val" style="color: ${isRunning ? 'var(--win11-status-green)' : 'inherit'};">
+              ${isRunning ? 'Playing' : 'Ready'}
+            </span>
+          </div>
+        </div>
+
+        <div class="wox-preview-actions">
+          <button class="win11-btn-primary wox-action-launch" id="btn-wox-launch">
+            <span>${isRunning ? 'Stop process' : 'Launch game (↵)'}</span>
+          </button>
+          <button class="win11-btn-standard wox-action-folder" id="btn-wox-folder">
+            <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/>
+            </svg>
+            <span>Open Folder</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   render() {
     if (!this.container || !this.isOpen) return;
 
-    const selectedGame = this.filteredGames[this.selectedIndex] || null;
+    this.isActionCommandMode = this.searchQuery.startsWith('>');
+    const selectedGame = (!this.isActionCommandMode && this.filteredGames.length > 0) ? this.filteredGames[this.selectedIndex] : null;
     const isRunning = selectedGame ? launcherService.isGameRunning(selectedGame.id) : false;
 
     this.container.innerHTML = `
@@ -60,14 +197,12 @@ export class CommandPaletteComponent {
         <div class="wox-palette" id="wox-palette">
           <!-- Spotlight Search Header -->
           <div class="wox-header">
-            <svg class="wox-search-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-            </svg>
+            <img class="wox-logo-badge" src="/icons/wox_logo.png" alt="Wox" />
             <input 
               type="text" 
               id="wox-search-input" 
               class="wox-input" 
-              placeholder="Search library or press arrow keys to navigate..." 
+              placeholder="Search library or type > for actions (>play, >saves, >folder, >rescan)..." 
               value="${this.searchQuery}"
               autocomplete="off"
               spellcheck="false"
@@ -77,81 +212,18 @@ export class CommandPaletteComponent {
 
           <!-- Split Results & Live Preview -->
           <div class="wox-body">
-            <!-- Results List -->
             <div class="wox-results" id="wox-results-list">
-              ${this.filteredGames.length === 0 ? `
-                <div class="wox-empty">
-                  <span>No games found matching "${this.searchQuery}"</span>
-                </div>
-              ` : this.filteredGames.map((game, idx) => {
-                const active = idx === this.selectedIndex;
-                const gameRunning = launcherService.isGameRunning(game.id);
-                return `
-                  <div class="wox-item ${active ? 'active' : ''}" data-index="${idx}">
-                    <img class="wox-item-icon" src="${game.coverUrl}" onerror="this.src='/icons/fluent_logo.png'" alt="" />
-                    <div class="wox-item-info">
-                      <div class="wox-item-title">${game.title}</div>
-                      <div class="wox-item-sub">${game.executablePath.replace(/^.*[\\\/]/, '')} &bull; ${game.formattedPlaytime}</div>
-                    </div>
-                    ${gameRunning ? '<span class="wox-item-badge running">Running</span>' : '<span class="wox-item-badge">x64</span>'}
-                  </div>
-                `;
-              }).join('')}
+              ${this.getResultsHtml()}
             </div>
-
-            <!-- Wox Live Action & Preview Pane -->
-            <div class="wox-preview">
-              ${selectedGame ? `
-                <div class="wox-preview-cover-wrapper">
-                  <img class="wox-preview-cover" src="${selectedGame.coverUrl}" onerror="this.src='/icons/fluent_logo.png'" alt="" />
-                </div>
-
-                <div class="wox-preview-content">
-                  <h3 class="wox-preview-title">${selectedGame.title}</h3>
-                  <div class="wox-preview-developer">${selectedGame.developer || 'Standalone PC Game'}</div>
-                  
-                  <div class="wox-preview-tags">
-                    ${(selectedGame.genres || []).slice(0, 3).map(g => `<span class="wox-preview-tag">${g}</span>`).join('')}
-                    <span class="wox-preview-tag" style="color: var(--win11-accent);">Native x64</span>
-                  </div>
-
-                  <div class="wox-preview-stats">
-                    <div class="wox-stat-item">
-                      <span class="stat-lbl">Play Time</span>
-                      <span class="stat-val">${selectedGame.formattedPlaytime}</span>
-                    </div>
-                    <div class="wox-stat-item">
-                      <span class="stat-lbl">Status</span>
-                      <span class="stat-val" style="color: ${isRunning ? 'var(--win11-status-green)' : 'inherit'};">
-                        ${isRunning ? 'Playing' : 'Ready'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div class="wox-preview-actions">
-                    <button class="win11-btn-primary wox-action-launch" id="btn-wox-launch">
-                      <span>${isRunning ? 'Stop process' : 'Launch game (↵)'}</span>
-                    </button>
-                    <button class="win11-btn-standard wox-action-folder" id="btn-wox-folder">
-                      <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/>
-                      </svg>
-                      <span>Open Folder</span>
-                    </button>
-                  </div>
-                </div>
-              ` : `
-                <div class="wox-preview-empty">
-                  <span>Select a game to view details and launch</span>
-                </div>
-              `}
+            <div class="wox-preview" id="wox-preview-pane">
+              ${this.getPreviewHtml(selectedGame, isRunning)}
             </div>
           </div>
 
           <!-- Bottom Shortcut Bar -->
           <div class="wox-footer">
             <div class="wox-shortcuts">
-              <span class="shortcut-pill"><kbd>↵</kbd> Launch</span>
+              <span class="shortcut-pill"><kbd>↵</kbd> Launch / Execute</span>
               <span class="shortcut-pill"><kbd>Tab</kbd> View Hub</span>
               <span class="shortcut-pill"><kbd>Alt+O</kbd> Folder</span>
               <span class="shortcut-pill"><kbd>Alt+S</kbd> Saves</span>
@@ -164,6 +236,63 @@ export class CommandPaletteComponent {
     `;
 
     this.bindEvents();
+  }
+
+  updateResultsAndPreview(selectedGame, isRunning) {
+    const resultsContainer = document.getElementById('wox-results-list');
+    const previewContainer = document.getElementById('wox-preview-pane') || this.container?.querySelector('.wox-preview');
+
+    if (resultsContainer) {
+      resultsContainer.innerHTML = this.getResultsHtml();
+      this.bindResultEvents(resultsContainer);
+    }
+
+    if (previewContainer) {
+      previewContainer.innerHTML = this.getPreviewHtml(selectedGame, isRunning);
+      this.bindPreviewEvents();
+    }
+  }
+
+  bindResultEvents(resultsContainer) {
+    resultsContainer?.querySelectorAll('.wox-item').forEach(item => {
+      item.addEventListener('click', (e) => {
+        const idx = parseInt(e.currentTarget.dataset.index, 10);
+        this.selectedIndex = idx;
+        this.updateSelection();
+      });
+      item.addEventListener('dblclick', () => {
+        if (this.isActionCommandMode) {
+          const act = this.filteredActions[this.selectedIndex];
+          if (act) {
+            this.close();
+            if (typeof this.onTriggerAction === 'function') this.onTriggerAction(act.id);
+          }
+        } else {
+          const selected = this.filteredGames[this.selectedIndex];
+          if (selected) {
+            this.close();
+            if (typeof this.onLaunchGame === 'function') this.onLaunchGame(selected);
+          }
+        }
+      });
+    });
+  }
+
+  bindPreviewEvents() {
+    document.getElementById('btn-wox-launch')?.addEventListener('click', () => {
+      const selected = this.filteredGames[this.selectedIndex];
+      if (selected) {
+        this.close();
+        if (typeof this.onLaunchGame === 'function') this.onLaunchGame(selected);
+      }
+    });
+
+    document.getElementById('btn-wox-folder')?.addEventListener('click', () => {
+      const selected = this.filteredGames[this.selectedIndex];
+      if (selected) {
+        launcherService.openGameFolder(selected.folderPath);
+      }
+    });
   }
 
   bindEvents() {
@@ -183,16 +312,27 @@ export class CommandPaletteComponent {
       clearTimeout(woxDebounce);
       woxDebounce = setTimeout(() => {
         this.searchQuery = e.target.value.toLowerCase().trim();
-        const all = storageService.getAllGames();
         
-        if (!this.searchQuery) {
-          this.filteredGames = all;
+        if (this.searchQuery.startsWith('>')) {
+          this.isActionCommandMode = true;
+          const cmdTerm = this.searchQuery.replace(/^>/, '').trim();
+          if (!cmdTerm) {
+            this.filteredActions = this.actionCommands;
+          } else {
+            this.filteredActions = this.actionCommands.filter(a => a.id.includes(cmdTerm) || a.title.includes(cmdTerm));
+          }
         } else {
-          this.filteredGames = all.filter(g =>
-            g.title.toLowerCase().includes(this.searchQuery) ||
-            (g.cleanTitle && g.cleanTitle.toLowerCase().includes(this.searchQuery)) ||
-            g.executablePath.toLowerCase().includes(this.searchQuery)
-          );
+          this.isActionCommandMode = false;
+          const all = storageService.getAllGames();
+          if (!this.searchQuery) {
+            this.filteredGames = all;
+          } else {
+            this.filteredGames = all.filter(g =>
+              (g.title || '').toLowerCase().includes(this.searchQuery) ||
+              (g.cleanTitle && g.cleanTitle.toLowerCase().includes(this.searchQuery)) ||
+              (g.executablePath && g.executablePath.toLowerCase().includes(this.searchQuery))
+            );
+          }
         }
         this.selectedIndex = 0;
         this.updateSelection();
@@ -200,90 +340,86 @@ export class CommandPaletteComponent {
     });
 
     input?.addEventListener('keydown', (e) => {
+      const listLength = this.isActionCommandMode ? this.filteredActions.length : this.filteredGames.length;
+
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        if (this.filteredGames.length > 0) {
-          this.selectedIndex = (this.selectedIndex + 1) % this.filteredGames.length;
+        if (listLength > 0) {
+          this.selectedIndex = (this.selectedIndex + 1) % listLength;
           this.updateSelection();
         }
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (this.filteredGames.length > 0) {
-          this.selectedIndex = (this.selectedIndex - 1 + this.filteredGames.length) % this.filteredGames.length;
+        if (listLength > 0) {
+          this.selectedIndex = (this.selectedIndex - 1 + listLength) % listLength;
           this.updateSelection();
         }
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        const selected = this.filteredGames[this.selectedIndex];
-        if (selected) {
-          this.close();
-          if (typeof this.onLaunchGame === 'function') {
-            this.onLaunchGame(selected);
+        if (this.isActionCommandMode) {
+          const act = this.filteredActions[this.selectedIndex];
+          if (act) {
+            this.close();
+            if (typeof this.onTriggerAction === 'function') {
+              this.onTriggerAction(act.id);
+            }
+          }
+        } else {
+          const selected = this.filteredGames[this.selectedIndex];
+          if (selected) {
+            this.close();
+            if (typeof this.onLaunchGame === 'function') {
+              this.onLaunchGame(selected);
+            }
           }
         }
       } else if (e.key === 'Tab') {
         e.preventDefault();
-        const selected = this.filteredGames[this.selectedIndex];
-        if (selected) {
-          this.close();
-          if (typeof this.onSelectGame === 'function') {
-            this.onSelectGame(selected);
+        if (!this.isActionCommandMode) {
+          const selected = this.filteredGames[this.selectedIndex];
+          if (selected) {
+            this.close();
+            if (typeof this.onSelectGame === 'function') {
+              this.onSelectGame(selected);
+            }
           }
         }
       } else if (e.altKey && e.key.toLowerCase() === 'o') {
         e.preventDefault();
-        const selected = this.filteredGames[this.selectedIndex];
-        if (selected) {
-          launcherService.openGameFolder(selected.folderPath);
+        if (!this.isActionCommandMode) {
+          const selected = this.filteredGames[this.selectedIndex];
+          if (selected) launcherService.openGameFolder(selected.folderPath);
         }
       } else if (e.altKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        const selected = this.filteredGames[this.selectedIndex];
-        if (selected) {
-          launcherService.openSaveDirectory(selected);
+        if (!this.isActionCommandMode) {
+          const selected = this.filteredGames[this.selectedIndex];
+          if (selected) launcherService.openSaveDirectory(selected);
         }
       } else if (e.key === 'Escape') {
         this.close();
       }
     });
 
-    resultsContainer?.querySelectorAll('.wox-item').forEach(item => {
-      item.addEventListener('click', (e) => {
-        const idx = parseInt(e.currentTarget.dataset.index, 10);
-        this.selectedIndex = idx;
-        this.updateSelection();
-      });
-      item.addEventListener('dblclick', () => {
-        const selected = this.filteredGames[this.selectedIndex];
-        if (selected) {
-          this.close();
-          if (typeof this.onLaunchGame === 'function') this.onLaunchGame(selected);
-        }
-      });
-    });
-
-    document.getElementById('btn-wox-launch')?.addEventListener('click', () => {
-      const selected = this.filteredGames[this.selectedIndex];
-      if (selected) {
-        this.close();
-        if (typeof this.onLaunchGame === 'function') this.onLaunchGame(selected);
-      }
-    });
-
-    document.getElementById('btn-wox-folder')?.addEventListener('click', () => {
-      const selected = this.filteredGames[this.selectedIndex];
-      if (selected) {
-        launcherService.openGameFolder(selected.folderPath);
-      }
-    });
+    this.bindResultEvents(resultsContainer);
+    this.bindPreviewEvents();
   }
 
   updateSelection() {
-    this.render();
     const input = document.getElementById('wox-search-input');
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
+    const start = input ? input.selectionStart : null;
+    const end = input ? input.selectionEnd : null;
+    this.render();
+    const newInput = document.getElementById('wox-search-input');
+    if (newInput) {
+      newInput.focus?.();
+      if (typeof start === 'number' && typeof end === 'number' && typeof newInput.setSelectionRange === 'function') {
+        newInput.setSelectionRange(start, end);
+      }
+    }
+    const activeItem = this.container?.querySelector('.wox-item.active');
+    if (activeItem && typeof activeItem.scrollIntoView === 'function') {
+      activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
 }

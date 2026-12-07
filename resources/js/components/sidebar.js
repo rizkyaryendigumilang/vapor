@@ -5,6 +5,7 @@
 
 import { storageService } from '../services/storage.js';
 import { launcherService } from '../services/launcher.js';
+import { escapeHtml, safeUrl } from '../utils/sanitize.js';
 
 export class SidebarComponent {
   constructor({ containerId, onSelectGame, onAddGameClick }) {
@@ -68,13 +69,13 @@ export class SidebarComponent {
       games = games.filter(g => g.lastPlayed).sort((a, b) => new Date(b.lastPlayed) - new Date(a.lastPlayed));
     } else {
       // Default alphabetical sort
-      games = games.sort((a, b) => a.title.localeCompare(b.title));
+      games = games.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
     }
 
     // Search query filter
     if (this.searchQuery) {
       games = games.filter(g =>
-        g.title.toLowerCase().includes(this.searchQuery) ||
+        (g.title || '').toLowerCase().includes(this.searchQuery) ||
         (g.cleanTitle && g.cleanTitle.toLowerCase().includes(this.searchQuery))
       );
     }
@@ -111,12 +112,13 @@ export class SidebarComponent {
       item.dataset.id = game.id;
 
       // Icon: use cover thumbnail or default
-      const iconSrc = game.iconUrl || game.coverUrl || '/resources/icons/appIcon.png';
+      const iconSrc = safeUrl(game.iconUrl || game.coverUrl, '/icons/appIcon.png');
+      const safeTitle = escapeHtml(game.title);
 
       item.innerHTML = `
-        <img class="game-list-icon" src="${iconSrc}" onerror="this.src='/resources/icons/appIcon.png'" alt="" />
-        <span class="game-list-title" title="${game.title}">${game.title}</span>
-        ${game.isFavorite ? '<span style="color: var(--steam-gold); font-size: 11px;">★</span>' : ''}
+        <img class="game-list-icon" src="${iconSrc}" onerror="this.src='/icons/appIcon.png'" alt="${safeTitle} icon" />
+        <span class="game-list-title" title="${safeTitle}">${safeTitle}</span>
+        ${game.isFavorite ? '<svg viewBox="0 0 24 24" style="width: 12px; height: 12px; fill: var(--steam-gold); flex-shrink: 0;" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>' : ''}
         <span class="game-list-status ${isRunning ? 'running' : ''}"></span>
       `;
 
