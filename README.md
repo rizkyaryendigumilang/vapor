@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <strong>Ultra-lightweight, 100% Native Rust + Tauri v2 Offline Desktop Game Launcher</strong><br/>
-  Manajer pustaka game lokal, standalone, Steam, dan RecompLauncher bergaya Windows 11 Fluent — lintas platform untuk <strong>Windows, Linux, dan macOS</strong>.
+  <strong>100% Native Rust + Tauri v2 Offline Desktop Game Launcher</strong><br/>
+  Kelola koleksi game lokal, standalone, Steam, dan RecompLauncher dengan antarmuka Windows 11 Fluent — mendukung <strong>Windows, Linux, dan macOS</strong>.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 ---
 
-## Tangkapan Layar (Screenshots)
+## Tangkapan Layar
 
 ### Library & Hero Spotlight
 ![Vapor Launcher Library & Hero Spotlight](docs/screenshots/library-hero.png)
@@ -33,193 +33,189 @@
 
 ---
 
-## Unduh Rilis Resmi (v1.4.0)
+## Unduh Rilis Resmi (`v1.4.0`)
 
-Unduh installer terbaru langsung dari halaman **[GitHub Releases](https://github.com/rizkyaryendigumilang/vapor/releases/latest)**:
+Unduh installer sesuai sistem operasi Anda di halaman **[GitHub Releases](https://github.com/rizkyaryendigumilang/vapor/releases/latest)**:
 
 | Platform | Berkas Rilis | Mode | Keterangan |
 | :--- | :--- | :--- | :--- |
 | **Windows x64** | `vapor-launcher-v1.4.0-windows-x64-setup.exe` | Full Install | Installer native tanpa UAC Admin (`%LOCALAPPDATA%\VaporLauncher`) + shortcut Desktop & Start Menu |
-| **Windows x64** | `vapor-launcher-v1.4.0-windows-x64-portable.zip` | Portable | Ekstrak & jalankan dari folder/USB mana saja (termasuk `portable.flag` → data tersimpan di `./data/`) |
+| **Windows x64** | `vapor-launcher-v1.4.0-windows-x64-portable.zip` | Portable | Ekstrak & jalankan dari folder/USB mana saja (menyertakan `portable.flag` → simpan data di `./data/`) |
 | **Linux x64** | `vapor-launcher-v1.4.0-linux-x64.deb` | Full Install | Paket Debian / Ubuntu / Linux Mint / Pop!_OS |
 | **Linux x64** | `vapor-launcher-v1.4.0-linux-x64.tar.gz` | Portable / User Install | Universal tarball + `install.sh` untuk Arch / Fedora / SteamOS |
 | **macOS Universal** | `vapor-launcher-v1.4.0-macos-universal.dmg` | Full Install | Binary Universal Apple Silicon (M1–M4) & Intel x64 |
-| **Checksum** | `SHA256SUMS.txt` | Verifikasi | Hash SHA-256 untuk memastikan integritas semua berkas rilis |
+| **Checksum** | `SHA256SUMS.txt` | Verifikasi | Hash SHA-256 untuk memvalidasi keaslian berkas |
 
 ---
 
 ## Fitur Utama
 
-- **100% Native Rust + Tauri v2 (Zero-Shell Security):** Tanpa permukaan eksekusi shell bebas; semua perintah OS (launch game, scan direktori, dialog file, backup save, cache cover, update checker) dijalankan lewat command Rust tervalidasi.
-- **Skema Ganda: Full Install vs Portable Mode:**
-  - **Full Install:** Data library, cover cache, dan backup save disimpan rapi di `%APPDATA%\VaporLauncher` (Windows), `~/.local/share/vapor-launcher` (Linux), atau `~/Library/Application Support/VaporLauncher` (macOS).
-  - **Portable Mode:** Cukup taruh berkas kosong `portable.flag` (atau `vapor.portable`) di sebelah `Vapor.exe`, maka seluruh data otomatis terisolasi ke `./data/` — aman dibawa di flashdisk atau pindah PC tanpa bentrok.
-- **Smart Directory Scanner & Emulator Detection:** Membersihkan tag repack (`[FitGirl]`, `[DODI]`, `CODEX`, `RUNE`, `FLT`, dll.), memfilter biner sampah (`unins000.exe`, `vcredist`, `dxsetup`, `UnityCrashHandler`), mendeteksi `steam_appid.txt` / emulator Goldberg, dan mendukung **RecompLauncher** (Switch / N64 / console recomp).
-- **Offline Cover Image Disk Cache:** Poster & hero banner dari Steam CDN / Recomp otomatis di-cache ke disk (`covers/`), dan cover lokal dibaca via Rust data URI tanpa membebani `localStorage` atau `vapor_games.json`.
-- **Real Save Game Backup & Restore:** Membuat snapshot folder save game nyata secara rekursif beserta manifest JSON, dan bisa di-restore kapan saja dengan satu klik.
-- **Native System Tray & Playtime Tracker:** Minimize ke System Tray saat game berjalan (`minimizeOnLaunch`), tutup jendela ke tray (`closeToTray` termasuk `Alt+F4`), otomatis muncul kembali saat game selesai, dan mencatat total playtime secara akurat.
-- **In-App Update Checker:** Mengecek versi terbaru langsung ke GitHub Releases (`rizkyaryendigumilang/vapor`) dari menu **Settings → Updates**.
-- **Navigasi Keyboard, Command Palette & Gamepad:** Pencarian cepat (`Ctrl+K`), kustomisasi shortcut global di Settings, navigasi grid 2D dengan tombol panah, dan dukungan **Web Gamepad API** (Xbox / DualSense / DualShock 4 / Switch Pro).
-- **Dark Mode, Light Mode & 4 Aksen Warna:** Fluent Cyan, Steam Blue, Xbox Green, Cyberpunk Amber + 28 bahasa antarmuka.
-- **Guest / Owner Mode (RBAC PIN):** Mode aman untuk peminjaman PC (`User Luar`) yang mengunci penghapusan game, pengeditan path, dan pengaturan sistem dengan PIN Admin (default: `1234`).
+- **Backend Native Rust + Tauri v2 (Zero-Shell Security):** Menjalankan semua operasi OS (peluncuran game, scan direktori, dialog file, snapshot save, cache cover, update checker) lewat command Rust tervalidasi tanpa eksekusi shell bebas.
+- **Skema Ganda Full Install vs Portable:**
+  - **Full Install:** Menyimpan database, cache cover, dan snapshot save di `%APPDATA%\VaporLauncher` (Windows), `~/.local/share/vapor-launcher` (Linux), atau `~/Library/Application Support/VaporLauncher` (macOS).
+  - **Portable Mode:** Letakkan berkas `portable.flag` (atau `vapor.portable`) di sebelah `Vapor.exe` agar seluruh data terisolasi di `./data/`.
+- **Smart Directory Scanner:** Membersihkan tag repack (`[FitGirl]`, `[DODI]`, `CODEX`, `RUNE`, `FLT`), menyaring biner pembantu (`unins000.exe`, `vcredist`, `dxsetup`, `UnityCrashHandler`), membaca `steam_appid.txt`, dan mendukung judul **RecompLauncher** (Switch / N64 / konsol).
+- **Offline Cover Disk Cache:** Menyimpan poster dan hero banner dari Steam CDN / Recomp di folder `covers/` agar cepat dibuka offline tanpa memenuhi `localStorage`.
+- **Save Backup & Restore Nyata:** Menyalin folder save game beserta manifest JSON ke disk dan memulihkannya dalam satu klik.
+- **System Tray & Playtime Tracker:** Menyembunyikan launcher ke System Tray saat game berjalan (`minimizeOnLaunch`) atau saat ditutup (`closeToTray` termasuk `Alt+F4`), lalu memulihkan jendela dan mencatat total waktu bermain ketika game berakhir.
+- **In-App Update Checker:** Memeriksa rilis terbaru dari GitHub Releases (`rizkyaryendigumilang/vapor`) lewat **Settings → Updates**.
+- **Navigasi Keyboard, Command Palette & Gamepad:** Pencarian cepat (`Ctrl+K`), kustomisasi shortcut di Settings, navigasi grid 2D dengan panah keyboard, dan dukungan Web Gamepad API (Xbox / DualSense / DualShock 4 / Switch Pro).
+- **Tema & Mode Keamanan PIN (RBAC):** Mendukung Dark/Light Mode, 4 aksen warna, 28 bahasa, serta mode `User Luar` (Guest) dengan PIN Admin (default `1234`).
 
 ---
 
-## Tutorial Instalasi
+## Tutorial Instalasi & Pemakaian (Pengguna Akhir)
 
-### Windows (Full Install — Direkomendasikan)
-1. Unduh `vapor-launcher-vX.X.X-windows-x64-setup.exe` dari halaman [Releases](https://github.com/rizkyaryendigumilang/vapor/releases/latest).
-2. Jalankan file `.exe` — tidak membutuhkan hak Administrator (UAC).
-3. Aplikasi terpasang ke `%LOCALAPPDATA%\VaporLauncher` lengkap dengan shortcut Desktop, Start Menu, dan Uninstaller resmi Windows.
+### 1. Pasang Aplikasi
 
-### Windows (Mode Portable)
-1. Unduh `vapor-launcher-vX.X.X-windows-x64-portable.zip`.
-2. Ekstrak ke folder atau drive eksternal pilihan Anda.
-3. Jalankan `Vapor.exe`. Karena ada berkas `portable.flag`, seluruh database, cache cover, dan backup save disimpan langsung di folder `./data/`.
-4. *(Opsional)* Hapus `portable.flag` jika ingin memakai lokasi standar `%APPDATA%\VaporLauncher`.
+#### Windows (Full Install — Direkomendasikan)
+1. Unduh `vapor-launcher-v1.4.0-windows-x64-setup.exe` dari halaman [Releases](https://github.com/rizkyaryendigumilang/vapor/releases/latest).
+2. Jalankan installer tersebut (berjalan di hak user biasa tanpa prompt UAC Administrator).
+3. Buka **Vapor Launcher** dari Desktop atau Start Menu; installer menyimpan executable di `%LOCALAPPDATA%\VaporLauncher` dan data di `%APPDATA%\VaporLauncher`.
 
-### Linux (Ubuntu / Debian / Mint / Pop!_OS)
+#### Windows (Mode Portable)
+1. Unduh dan ekstrak `vapor-launcher-v1.4.0-windows-x64-portable.zip` ke folder atau flashdisk pilihan Anda.
+2. Jalankan `Vapor.exe`; keberadaan berkas `portable.flag` mengarahkan database, cache cover, dan snapshot save ke `./data/`.
+3. Hapus `portable.flag` jika Anda ingin beralih memakai lokasi data standar `%APPDATA%\VaporLauncher`.
+
+#### Linux (Ubuntu / Debian / Mint / Pop!_OS)
 ```bash
+sudo apt update
 sudo apt install ./vapor-launcher-v1.4.0-linux-x64.deb
 vapor-launcher
 ```
 
-### Linux (Arch / Fedora / SteamOS — Universal Tarball)
+#### Linux (Arch / Fedora / SteamOS — Universal Tarball)
 ```bash
 tar -xzf vapor-launcher-v1.4.0-linux-x64.tar.gz
 cd vapor-launcher-v1.4.0-linux-x64
 ./install.sh
 ```
 
-### macOS (Apple Silicon M1–M4 & Intel)
+#### macOS (Apple Silicon M1–M4 & Intel)
 1. Unduh dan buka `vapor-launcher-v1.4.0-macos-universal.dmg`.
 2. Seret **Vapor Launcher** ke folder **Applications**.
-3. Karena build macOS belum dinotarisasi Apple Developer berbayar (*ad-hoc signed*), jalankan perintah berikut sekali di Terminal jika muncul peringatan keamanan Gatekeeper:
+3. Jika macOS menampilkan peringatan aplikasi *unidentified developer* (karena build memakai ad-hoc signing), jalankan sekali di Terminal:
 ```bash
 xattr -cr "/Applications/Vapor Launcher.app"
 ```
 
-### Verifikasi Integritas Berkas (SHA-256)
-**Windows (PowerShell):**
+#### Verifikasi Integritas Berkas (Opsional)
 ```powershell
+# Windows (PowerShell)
 Get-FileHash .\vapor-launcher-v1.4.0-windows-x64-setup.exe -Algorithm SHA256
 ```
-**Linux / macOS:**
 ```bash
+# Linux / macOS
 sha256sum -c SHA256SUMS.txt
 ```
 
----
+### 2. Gunakan Launcher
+1. **Pindai Folder Game:** Klik **+ Add Game** → pilih direktori library Anda (misal `D:\Games`). Vapor mendeteksi executable utama, `steam_appid.txt`, dan mengunduh artwork resmi otomatis.
+2. **Ubah Poster / Cover:** Buka detail game → klik **Edit Artwork** → cari cover dari **Steam** / **Recomp**, atau pilih file gambar lokal (`.png`, `.jpg`, `.webp`, `.gif`).
+3. **Cadangkan Save Game:** Buka tab **Save Backups** pada detail game → klik **Create Snapshot** untuk membuat salinan folder save ke disk, atau klik **Restore** untuk mengembalikan snapshot.
+4. **Ekspor / Impor Library:** Buka **Settings → Backup** untuk mengekspor atau mengimpor berkas konfigurasi JSON (`games`, `settings`, `controllerProfiles`, dan `macroSchemes`).
+5. **Kustomisasi Tema & Shortcut:** Tekan `Ctrl+,` untuk membuka **Settings**, ubah Dark/Light Mode (`Ctrl+D`), atur argumen launch global, atau sesuaikan pintasan di tab **Shortcuts**.
 
-## Tutorial Pemakaian Singkat
-
-1. **Tambahkan Folder Game:** Klik tombol **+ Add Game** di pojok kanan atas → pilih folder game Anda (misal `D:\Games`) → Vapor otomatis memindai `.exe` utama, mendeteksi AppID, dan mengunduh poster/banner resmi.
-2. **Atur Cover & Info Game:** Buka halaman detail game → klik **Edit Artwork** untuk mencari cover dari **Steam** / **Recomp** atau memilih file gambar lokal (`.jpg`, `.png`, `.webp`).
-3. **Backup & Restore Save Game:** Buka tab **Save Backups** di detail game → klik **Create Snapshot** untuk mencadangkan folder save asli ke disk, dan klik **Restore** kapan saja jika save corrupt.
-4. **Backup & Pindah Konfigurasi:** Buka **Settings → Backup** untuk **Export / Import Backup File (JSON)** (mencakup daftar game, pengaturan, profil controller, dan skema makro).
-5. **Ubah Shortcut & Tema:** Buka **Settings (`Ctrl+,`)** → atur tema Dark/Light (`Ctrl+D`), aksen warna, argumen launch global, prioritas proses, atau ubah kombinasi shortcut global di tab **Shortcuts**.
-
-### Pintasan Keyboard & Navigasi
+### 3. Pintasan Keyboard & Gamepad
 
 | Pintasan (Default) | Fungsi |
 | :--- | :--- |
-| `Ctrl + K` / `Alt + Space` | Buka Wox Command Palette (cari & jalankan game cepat) |
+| `Ctrl + K` / `Alt + Space` | Buka Wox Command Palette |
 | `Ctrl + F` / `/` | Fokus ke kolom pencarian Library |
 | `Ctrl + B` | Ciutkan / bentangkan Sidebar kiri |
 | `Ctrl + D` | Ganti Dark Mode / Light Mode |
 | `Ctrl + ,` | Buka jendela Settings |
-| `F5` / `Ctrl + R` | Pindai ulang semua folder library (Rescan) |
+| `F5` / `Ctrl + R` | Pindai ulang seluruh folder library (Rescan) |
 | `?` / `F1` | Buka tab Shortcuts di Settings |
-| `Arrow Keys` / `D-Pad` | Navigasi 2D antar kartu poster game |
-| `Esc` | Tutup dialog / kembali ke tampilan Library |
+| `Arrow Keys` / `D-Pad` | Navigasi grid poster 2D |
+| `Esc` | Tutup dialog atau kembali ke Library |
 
 ---
 
-## Otomatisasi GitHub Releases (Multi-OS)
+## Panduan Developer & Otomatisasi Rilis (CI/CD)
 
-Repository ini dilengkapi pipeline CI/CD otomatis di [`.github/workflows/release.yml`](.github/workflows/release.yml):
+### Prasyarat Lingkungan Lokal
+Pastikan seluruh alat berikut tersedia dan cek versinya di terminal sebelum membangun aplikasi dari source:
 
-```text
-Komit Kode / Tag Baru (v*) / Manual Run
-        │
-        ├──► Job 1: Build Windows (Setup .exe + Portable .zip + portable.flag)
-        ├──► Job 2: Build Linux (.deb + .tar.gz) [ubuntu-24.04]
-        ├──► Job 3: Build macOS Universal (.dmg arm64 + x64)
-        │
-        └──► Job 4: Publish GitHub Release (Otomatis)
-                 ├── vapor-launcher-vX.X.X-windows-x64-setup.exe
-                 ├── vapor-launcher-vX.X.X-windows-x64-portable.zip
-                 ├── vapor-launcher-vX.X.X-linux-x64.deb
-                 ├── vapor-launcher-vX.X.X-linux-x64.tar.gz
-                 ├── vapor-launcher-vX.X.X-macos-universal.dmg
-                 ├── SHA256SUMS.txt
-                 └── Tabel unduhan langsung + Auto-Changelog + Panduan Instalasi
-```
+- **Node.js `>= 20.0.0`** — cek dengan `node -v`
+- **Rust stable toolchain + Cargo** — cek dengan `rustc --version` dan `cargo --version`
+- **Windows:** **Microsoft Edge WebView2 Runtime** (bawaan Windows 10/11 modern) dan **Inno Setup 6** (opsional, hanya untuk mengompilasi `.iss` ke `Setup.exe`)
+- **Linux (Debian/Ubuntu 24.04+):**
+  ```bash
+  sudo apt update
+  sudo apt install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev pkg-config
+  ```
+- **macOS:** Xcode Command Line Tools — pasang dengan `xcode-select --install`
 
-### 3 Cara Memicu Rilis Otomatis
-
-#### Cara 1: Perintah Singkat di Terminal (Paling Praktis)
-```powershell
-# Rilis perbaikan bug kecil (misal: v1.4.0 -> v1.4.1)
-npm run release:patch
-
-# Rilis fitur baru (misal: v1.4.0 -> v1.5.0)
-npm run release:minor
-
-# Rilis versi mayor (misal: v1.4.0 -> v2.0.0)
-npm run release:major
-```
-Script [`scripts/release.mjs`](scripts/release.mjs) otomatis menyinkronkan versi di 5 berkas (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `installer/vapor-setup.iss`, `resources/js/services/storage.js`), membuat commit & Git Tag `vX.Y.Z`, lalu melakukan `git push origin main --follow-tags`.
-
-#### Cara 2: Manual via GitHub Actions (Dengan Catatan Kustom)
-1. Buka tab **Actions** di GitHub repository → pilih **Build & Release Desktop Apps (Windows, Linux, macOS)**.
-2. Klik **Run workflow**.
-3. Isi **Tag Versi** (opsional, misal `v1.4.1`) dan **Catatan Kustom / Perbaikan Bug** (Markdown), lalu klik **Run workflow**.
-
-#### Cara 3: Otomatis saat Push ke `main`
-Setiap kali kode baru di-commit dan di-push ke branch `main`, GitHub Actions otomatis menjalankan seluruh tes (JS + Rust), membangun ulang paket Windows, Linux, dan macOS, lalu memperbarui halaman GitHub Releases secara otomatis.
-
----
-
-## Struktur Proyek & Pengembangan Lokal
-
-```text
-├── .github/workflows/release.yml   # Pipeline CI/CD Multi-OS (Windows, Linux, macOS)
-├── src-tauri/                      # Backend 100% Native Rust + Tauri v2
-│   └── src/
-│       ├── lib.rs                  # Tauri setup, System Tray, CloseRequested tray hook
-│       ├── storage.rs              # Portable vs Full Install resolver & atomic JSON storage
-│       ├── scanner.rs              # Native recursive executable scanner
-│       ├── launcher.rs             # Safe process spawner, priority/affinity & real save snapshots
-│       ├── metadata.rs             # Offline cover disk cache, local image data URI & update checker
-│       └── performance.rs          # Native hardware specs & drive media detection
-├── resources/                      # Frontend Vanilla JS / HTML / CSS (Windows 11 Fluent)
-├── installer/                      # Inno Setup (.iss), Linux (.deb/.tar.gz) & macOS (.dmg) scripts
-├── scripts/release.mjs             # Automated multi-file SemVer bump & tag trigger
-├── docs/screenshots/               # Screenshot resmi untuk dokumentasi
-└── tests/                          # 112 JS unit tests (Node built-in test runner)
-```
-
-### Prasyarat & Perintah Pengembangan
-- **Rust** (stable toolchain) & **Node.js 20+**
-- **Linux:** `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev pkg-config`
-
+### Perintah Pengembangan & Pengujian
 ```bash
-# Jalankan seluruh unit test JS (112 tes)
+# Jalankan 112 unit test JavaScript
 npm test
 
-# Jalankan seluruh unit test Rust (12 tes)
+# Jalankan 12 unit test Rust
 npm run test:rust
 
-# Jalankan aplikasi native di mode dev
+# Jalankan aplikasi desktop native pada mode dev
 npm start
 
-# Kompilasi binary release optimal
+# Bangun binary release teroptimasi
 npm run build
 ```
+
+### Struktur Direktori
+```text
+├── .github/workflows/release.yml   # Pipeline CI/CD Multi-OS (Windows, Linux, macOS)
+├── src-tauri/src/                  # Backend Rust + Tauri v2 (storage, scanner, launcher, metadata, performance)
+├── resources/                      # Frontend Vanilla JS / HTML / CSS (Windows 11 Fluent)
+├── installer/                      # Script Inno Setup (.iss), Linux (.deb/.tar.gz) & macOS (.dmg)
+├── scripts/release.mjs             # Otomatisasi SemVer bump (5 berkas) + Git Tag + push
+├── docs/screenshots/               # Screenshot antarmuka resmi
+└── tests/                          # Suite unit test JS (Node.js built-in test runner)
+```
+
+### Alur GitHub Releases Otomatis
+Setiap komit ke `main`, tag `v*`, atau eksekusi manual Actions menjalankan 4 job di [`.github/workflows/release.yml`](.github/workflows/release.yml):
+
+```text
+Push ke main / Tag v* / Run workflow
+   ├──► build-windows  → Setup (.exe) + Portable (.zip + portable.flag)
+   ├──► build-linux    → Debian (.deb) + Universal (.tar.gz) [ubuntu-24.04]
+   ├──► build-macos    → Universal (.dmg arm64 + x64)
+   └──► publish-release → SHA256SUMS.txt + Auto-Changelog + Link Unduhan Langsung
+```
+
+Gunakan salah satu dari 3 pemicu berikut:
+
+1. **Terminal (Otomatis Bump Versi + Tag):**
+   ```bash
+   # Perbaikan bug (v1.4.0 -> v1.4.1)
+   npm run release:patch
+
+   # Fitur baru (v1.4.0 -> v1.5.0)
+   npm run release:minor
+
+   # Perubahan mayor (v1.4.0 -> v2.0.0)
+   npm run release:major
+   ```
+   Script [`scripts/release.mjs`](scripts/release.mjs) menyinkronkan versi di `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `installer/vapor-setup.iss`, dan `resources/js/services/storage.js`, lalu melakukan commit, tag `vX.Y.Z`, dan `git push origin main --follow-tags`.
+2. **Manual di GitHub Actions (Catatan Rilis Kustom):** Buka tab **Actions** → **Build & Release Desktop Apps (Windows, Linux, macOS)** → **Run workflow**, lalu isi *Tag Versi* dan *Catatan Kustom*.
+3. **Otomatis saat `git push` ke `main`:** Push kode baru ke `main` otomatis membangun ulang ke-3 OS dan memperbarui aset rilis terbaru.
+
+---
+
+## Troubleshooting
+
+| Gejala / Pesan Error | Penyebab | Solusi |
+| :--- | :--- | :--- |
+| **`Resource not accessible by integration` (HTTP 403) saat job `Publish GitHub Release`** | Izin `GITHUB_TOKEN` di repository masih Read-only. | Buka repository di GitHub → **Settings → Actions → General → Workflow permissions** → pilih **Read and write permissions** → klik **Save**, lalu jalankan ulang job. |
+| **Library lama tidak muncul setelah memakai versi Portable (atau sebaliknya)** | Versi Portable membaca `./data/` karena ada `portable.flag`, sedangkan Full Install membaca `%APPDATA%\VaporLauncher`. | Salin isi `storage/`, `covers/`, dan `backups/` ke lokasi aktif, atau hapus `portable.flag` jika ingin menggunakan `%APPDATA%\VaporLauncher`. |
+| **macOS menolak membuka app (*"Vapor Launcher is damaged / can't be opened"*)** | Binary macOS memakai ad-hoc code signing tanpa Apple Developer notarization. | Jalankan `xattr -cr "/Applications/Vapor Launcher.app"` sekali di Terminal macOS, lalu buka ulang aplikasi. |
+| **Error compile Windows `windres: ... No such file or directory` karena spasi folder** | MinGW `windres` gagal memproses path target Cargo yang mengandung spasi (mis. `Game Crack Launcer`). | Buat berkas lokal `.cargo/config.toml` (sudah masuk `.gitignore`) berisi `target-dir = "C:/cache/vapor-launcher-target"` tanpa spasi. |
+| **Error compile Linux `Package webkit2gtk-4.1 was not found`** | Paket development GTK/WebKitGTK belum terpasang di distro Linux. | Jalankan `sudo apt install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev pkg-config` (butuh Ubuntu 24.04+). |
 
 ---
 
 ## Lisensi
 
-Dirilis di bawah lisensi [MIT](LICENSE).
+Proyek ini menggunakan lisensi [MIT](LICENSE).

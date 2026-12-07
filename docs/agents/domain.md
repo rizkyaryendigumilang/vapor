@@ -1,6 +1,7 @@
 # Domain Documentation Layout: Single-Context
 
-This repository uses a single-context domain documentation layout.
+Read these files before adding domain terms, changing persisted JSON keys, or making architectural trade-offs:
 
-- **Glossary**: `GLOSSARY.md` at the repository root defines all ubiquitous domain language.
-- **Architectural Decision Records**: `docs/adr/` records significant technical choices and pattern selections.
+- `GLOSSARY.md`: Ubiquitous language, platform integrations, and runtime boundaries.
+- `docs/adr/`: Architectural Decision Records explaining structural choices.
+- Authoritative schemas live directly in code (`resources/js/models/game.js`, `resources/js/services/storage.js`, `src-tauri/src/storage.rs`); update `GLOSSARY.md` only for conceptual definitions, never duplicate field lists.

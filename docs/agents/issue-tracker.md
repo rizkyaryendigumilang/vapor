@@ -1,8 +1,11 @@
 # Issue Tracker: Local Markdown
 
-Issues in this repository are tracked as Markdown files under `.scratch/` for offline and solo development.
+Track feature backlogs, in-progress work, and verified completion notes under `.scratch/` (kept local and git-ignored via `.gitignore`).
 
-## Structure
-- `.scratch/backlog/`: Backlog of feature ideas and architectural enhancements.
-- `.scratch/active/`: Issues currently in progress.
-- `.scratch/done/`: Completed issues and verification notes.
+## Folder Lifecycle
+- `.scratch/backlog/`: Queued feature ideas or technical debt waiting to start.
+- `.scratch/active/`: Work currently in progress; move the note to `done/` when finished.
+- `.scratch/done/`: Completed tasks with exact tests run, pass counts, and rebuilt artifacts.
+
+## Required Completion Note Format
+Include: **Status** (pass counts of `npm test` and `cargo test`), **Changes** (file paths), and **Artifacts** rebuilt.
