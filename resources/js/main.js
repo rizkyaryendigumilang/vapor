@@ -69,6 +69,13 @@ class VaporApp {
     gamepadNavigator.init();
 
     const settings = storageService.getSettings();
+    const sortMap = {
+      name: 'title_asc',
+      playtime: 'playtime_desc',
+      lastPlayed: 'recent_desc'
+    };
+    const resolvedSort = sortMap[settings.sortOrder] || settings.sortOrder || 'title_asc';
+    this.sortBy = resolvedSort;
     i18n.init(settings.language || 'en');
     themeService.init(settings);
     this.updateThemeNavUi(themeService.currentMode);
@@ -218,6 +225,19 @@ class VaporApp {
     launcherService.onStateChange((event, data) => {
       this.renderQuickGameStrip();
       this.updateLastWaveBar(event, data);
+
+      const notif = storageService.getSettings()?.notifications || {};
+      if (event === 'started' && notif.launchBanner !== false && data?.game?.title) {
+        this.modals?.showToast?.('Game Launched', `${data.game.title} session started.`);
+      } else if (
+        event === 'tick' &&
+        notif.playtimeMilestones !== false &&
+        data?.sessionSeconds > 0 &&
+        data.sessionSeconds % 3600 === 0
+      ) {
+        const hrs = data.sessionSeconds / 3600;
+        this.modals?.showToast?.('Playtime Milestone', `You have played ${hrs} hour${hrs > 1 ? 's' : ''} this session.`);
+      }
 
       if (this.currentView === 'library') {
         this.showLibraryGrid();
@@ -451,6 +471,20 @@ class VaporApp {
         return;
       }
 
+      if (canTrigger && matchesHotkey(e, hotkeys.fullscreen)) {
+        e.preventDefault();
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        } else if (document.documentElement?.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else if (window.Neutralino?.window) {
+          window.Neutralino.window.isMaximized()
+            .then((max) => (max ? window.Neutralino.window.unmaximize() : window.Neutralino.window.maximize()))
+            .catch(() => {});
+        }
+        return;
+      }
+
       // ? or F1 triggers shortcuts tab in Settings modal
       if ((e.key === '?' && !isInputActive) || e.key === 'F1') {
         e.preventDefault();
@@ -467,7 +501,7 @@ class VaporApp {
 
       if ((canTrigger && matchesHotkey(e, hotkeys.focusSearch)) || (e.key === '/' && !isInputActive)) {
         e.preventDefault();
-        const searchEl = document.getElementById('global-search-input');
+        const searchEl = document.getElementById('game-search');
         if (searchEl && !this.commandPalette.isOpen) {
           searchEl.focus();
           searchEl.select?.();
@@ -561,8 +595,10 @@ class VaporApp {
     // Sort Selector
     const selectSort = document.getElementById('select-sort-by');
     if (selectSort) {
+      selectSort.value = this.sortBy;
       selectSort.addEventListener('change', (e) => {
         this.sortBy = e.target.value;
+        storageService.saveSettings({ sortOrder: this.sortBy });
         this.showLibraryGrid();
       });
     }
@@ -1014,6 +1050,7 @@ class VaporApp {
   }
 
   async enrichMissingArtworkInBackground() {
+    if (storageService.getSettings()?.autoFetchCovers === false) return;
     const allGames = storageService.getAllGames();
     const needsEnrichment = allGames.filter(g =>
       !g.coverUrl ||

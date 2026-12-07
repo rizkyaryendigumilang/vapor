@@ -70,6 +70,19 @@ pub fn is_blacklisted_executable(name: &str) -> bool {
     BLACKLIST_PATTERNS.iter().any(|p| lower.contains(p))
 }
 
+/// Cross-platform check for launchable game binaries or macOS `.app` bundles.
+pub fn is_supported_binary_name(file_name: &str, is_dir: bool) -> bool {
+    let lower = file_name.to_ascii_lowercase();
+    if is_dir {
+        return lower.ends_with(".app");
+    }
+    lower.ends_with(".exe")
+        || lower.ends_with(".appimage")
+        || lower.ends_with(".x86_64")
+        || lower.ends_with(".x86")
+        || lower.ends_with(".sh")
+}
+
 #[tauri::command]
 pub fn fs_read_dir(path: String) -> Result<Vec<FsDirEntry>, String> {
     let mut entries = Vec::new();
@@ -106,7 +119,7 @@ pub fn fs_get_stats(path: String) -> Result<FsStats, String> {
     })
 }
 
-/// High-speed native recursive `.exe` discovery for a game directory.
+/// High-speed native recursive game executable discovery for Windows, Linux, and macOS.
 #[tauri::command]
 pub fn scan_executables(folder_path: String, max_depth: Option<usize>) -> Result<Vec<DiscoveredExecutable>, String> {
     let root = Path::new(&folder_path);
@@ -123,18 +136,42 @@ pub fn scan_executables(folder_path: String, max_depth: Option<usize>) -> Result
         }
         if e.file_type().is_dir() {
             let lower = e.file_name().to_string_lossy().to_ascii_lowercase();
-            return !SKIP_SUBDIRS.contains(&lower.as_str());
+            if SKIP_SUBDIRS.contains(&lower.as_str()) {
+                return false;
+            }
+            // Do not descend into internals of a macOS .app bundle beyond discovering the bundle itself
+            if e.path().parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_ascii_lowercase().ends_with(".app")).unwrap_or(false) {
+                return false;
+            }
+            return true;
         }
         true
     });
 
     for entry in walker.flatten() {
-        if !entry.file_type().is_file() {
+        let is_dir = entry.file_type().is_dir();
+        if !entry.file_type().is_file() && !is_dir {
             continue;
         }
         let file_name = entry.file_name().to_string_lossy().to_string();
-        if !file_name.to_ascii_lowercase().ends_with(".exe") {
-            continue;
+        if !is_supported_binary_name(&file_name, is_dir) {
+            // On Unix, also accept executable regular files without extensions (e.g., ELF Linux binaries)
+            #[cfg(unix)]
+            let is_unix_exec = {
+                use std::os::unix::fs::PermissionsExt;
+                !is_dir
+                    && !file_name.contains('.')
+                    && entry
+                        .metadata()
+                        .map(|m| (m.permissions().mode() & 0o111) != 0)
+                        .unwrap_or(false)
+            };
+            #[cfg(not(unix))]
+            let is_unix_exec = false;
+
+            if !is_unix_exec {
+                continue;
+            }
         }
         if is_blacklisted_executable(&file_name) {
             continue;
@@ -168,5 +205,15 @@ mod tests {
         assert!(is_blacklisted_executable("vcredist_x64.exe"));
         assert!(!is_blacklisted_executable("EldenRing.exe"));
         assert!(!is_blacklisted_executable("Game.exe"));
+    }
+
+    #[test]
+    fn supports_multi_os_binaries() {
+        assert!(is_supported_binary_name("Game.exe", false));
+        assert!(is_supported_binary_name("Hades.AppImage", false));
+        assert!(is_supported_binary_name("HollowKnight.x86_64", false));
+        assert!(is_supported_binary_name("Celeste.app", true));
+        assert!(!is_supported_binary_name("README.txt", false));
+        assert!(!is_supported_binary_name("ContentDir", true));
     }
 }

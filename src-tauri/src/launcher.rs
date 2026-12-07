@@ -139,7 +139,14 @@ fn apply_process_tuning(_pid: u32, _priority_class: Option<&str>, _affinity_mask
 #[tauri::command]
 pub fn launch_game(req: LaunchGameRequest) -> Result<LaunchGameResponse, String> {
     let exe_path = PathBuf::from(req.executable_path.trim());
-    if !exe_path.is_file() {
+    let is_macos_app_bundle = cfg!(target_os = "macos")
+        && exe_path.is_dir()
+        && exe_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("app"))
+            .unwrap_or(false);
+    if !exe_path.is_file() && !is_macos_app_bundle {
         return Err(format!("Executable not found: {}", exe_path.display()));
     }
 
@@ -178,11 +185,20 @@ pub fn launch_game(req: LaunchGameRequest) -> Result<LaunchGameResponse, String>
             let pid = pid_str
                 .parse::<u32>()
                 .map_err(|_| format!("Elevated launch returned no PID (stderr: {})", String::from_utf8_lossy(&output.stderr)))?;
+            apply_process_tuning(
+                pid,
+                req.priority_class.as_deref(),
+                req.affinity_mask.as_deref(),
+            );
             return Ok(LaunchGameResponse { pid });
         }
     }
 
-    let mut cmd = if cfg!(target_os = "linux")
+    let mut cmd = if cfg!(target_os = "macos") && is_macos_app_bundle {
+        let mut open_cmd = Command::new("open");
+        open_cmd.arg("-W").arg(&exe_path);
+        open_cmd
+    } else if cfg!(target_os = "linux")
         && exe_path
             .extension()
             .and_then(|e| e.to_str())
@@ -411,27 +427,41 @@ pub fn open_uri(uri: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn launch_steam_client() -> Result<(), String> {
-    if open_uri("steam://open/main".to_string()).is_ok() {
-        return Ok(());
-    }
-
     #[cfg(windows)]
-    let candidates = [
-        r"C:\Program Files (x86)\Steam\steam.exe",
-        r"D:\Steam\steam.exe",
-    ];
+    {
+        let mut candidates = vec![
+            r"C:\Program Files (x86)\Steam\steam.exe".to_string(),
+            r"C:\Program Files\Steam\steam.exe".to_string(),
+            r"D:\Steam\steam.exe".to_string(),
+        ];
+        if let Ok(pf86) = std::env::var("ProgramFiles(x86)") {
+            candidates.insert(0, PathBuf::from(pf86).join("Steam").join("steam.exe").to_string_lossy().to_string());
+        }
+        if let Ok(local) = std::env::var("LOCALAPPDATA") {
+            candidates.push(PathBuf::from(local).join("Steam").join("steam.exe").to_string_lossy().to_string());
+        }
+        for c in &candidates {
+            if Path::new(c).is_file() {
+                Command::new(c)
+                    .spawn()
+                    .map_err(|e| format!("Failed spawning Steam: {e}"))?;
+                return Ok(());
+            }
+        }
+        return Err("Steam client executable not found in standard Windows directories".to_string());
+    }
     #[cfg(target_os = "macos")]
     {
-        if Command::new("open").args(["-a", "Steam"]).spawn().is_ok() {
+        if Path::new("/Applications/Steam.app").exists()
+            && Command::new("open").args(["-a", "Steam"]).spawn().is_ok()
+        {
             return Ok(());
         }
         return Err("Steam.app not found in /Applications".to_string());
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
-    let candidates = ["/usr/bin/steam", "/usr/games/steam"];
-
-    #[cfg(not(target_os = "macos"))]
     {
+        let candidates = ["/usr/bin/steam", "/usr/games/steam", "/usr/local/bin/steam"];
         for c in candidates {
             if Path::new(c).is_file() {
                 Command::new(c)
@@ -439,6 +469,9 @@ pub fn launch_steam_client() -> Result<(), String> {
                     .map_err(|e| format!("Failed spawning Steam: {e}"))?;
                 return Ok(());
             }
+        }
+        if open_uri("steam://open/main".to_string()).is_ok() {
+            return Ok(());
         }
         Err("Steam client executable not found".to_string())
     }
@@ -605,18 +638,26 @@ pub fn create_save_snapshot(
         return Err("Invalid game_id or snapshot_name".to_string());
     }
 
+    let source_dir = resolve_save_source_dir(app_id.as_deref(), custom_save_path.as_deref())
+        .ok_or_else(|| {
+            "No save directory found for this game. Set Custom Save Path in Manage Game or configure AppId."
+                .to_string()
+        })?;
+
     let dir = crate::storage::resolve_app_dir("Backups")
         .join(safe_id)
         .join(safe_snap);
     fs::create_dir_all(&dir).map_err(|e| format!("Failed creating backup dir: {e}"))?;
 
-    let source_dir = resolve_save_source_dir(app_id.as_deref(), custom_save_path.as_deref());
-    let (file_count, total_bytes, source_path) = if let Some(src) = source_dir {
-        let (cnt, bytes) = copy_dir_recursive(&src, &dir, false)?;
-        (cnt, bytes, src.to_string_lossy().to_string())
-    } else {
-        (0, 0, String::new())
-    };
+    let (file_count, total_bytes) = copy_dir_recursive(&source_dir, &dir, false)?;
+    if file_count == 0 {
+        let _ = fs::remove_dir_all(&dir);
+        return Err(format!(
+            "Save directory {} contains 0 files to back up.",
+            source_dir.display()
+        ));
+    }
+    let source_path = source_dir.to_string_lossy().to_string();
 
     let result = SnapshotResult {
         path: dir.to_string_lossy().to_string(),
@@ -664,17 +705,21 @@ pub fn restore_save_snapshot(
 }
 
 #[tauri::command]
-pub fn open_save_directory(app_id: Option<String>) -> Result<String, String> {
-    let resolved = resolve_save_source_dir(app_id.as_deref(), None).unwrap_or_else(|| {
-        #[cfg(windows)]
-        {
-            PathBuf::from(std::env::var("APPDATA").unwrap_or_else(|_| r"C:\".to_string()))
-        }
-        #[cfg(not(windows))]
-        {
-            PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string()))
-        }
-    });
+pub fn open_save_directory(
+    app_id: Option<String>,
+    custom_save_path: Option<String>,
+) -> Result<String, String> {
+    let resolved = resolve_save_source_dir(app_id.as_deref(), custom_save_path.as_deref())
+        .unwrap_or_else(|| {
+            #[cfg(windows)]
+            {
+                PathBuf::from(std::env::var("APPDATA").unwrap_or_else(|_| r"C:\".to_string()))
+            }
+            #[cfg(not(windows))]
+            {
+                PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string()))
+            }
+        });
 
     let target_str = resolved.to_string_lossy().to_string();
     let _ = open_path(target_str.clone());
@@ -765,5 +810,17 @@ mod tests {
 
         let _ = fs::remove_dir_all(&base);
         let _ = fs::remove_dir_all(&snap.path);
+    }
+
+    #[test]
+    fn rejects_snapshot_when_save_directory_missing() {
+        let err = create_save_snapshot(
+            "test_missing_game".to_string(),
+            "Snapshot_Missing".to_string(),
+            None,
+            Some(r"Z:\non_existent_vapor_save_dir_xyz".to_string()),
+        )
+        .unwrap_err();
+        assert!(err.contains("No save directory found"));
     }
 }

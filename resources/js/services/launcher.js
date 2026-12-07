@@ -383,23 +383,22 @@ export class LauncherService {
     };
 
     if (typeof window !== 'undefined' && window.VaporNative?.createSaveSnapshot) {
-      try {
-        const res = await window.VaporNative.createSaveSnapshot(
-          String(game.id || ''),
-          snapshotName,
-          appId,
-          String(game.savePath || '')
-        );
-        if (typeof res === 'string') {
-          snapshot.path = res;
-        } else if (res && typeof res === 'object') {
-          snapshot.path = res.path || '';
-          snapshot.sourcePath = res.sourcePath || '';
-          snapshot.fileCount = Number(res.fileCount) || 0;
-          snapshot.totalBytes = Number(res.totalBytes) || 0;
-        }
-      } catch (e) {
-        console.warn('Native backup creation error:', e);
+      const res = await window.VaporNative.createSaveSnapshot(
+        String(game.id || ''),
+        snapshotName,
+        appId,
+        String(game.savePath || '')
+      );
+      if (typeof res === 'string') {
+        snapshot.path = res;
+      } else if (res && typeof res === 'object') {
+        snapshot.path = res.path || '';
+        snapshot.sourcePath = res.sourcePath || '';
+        snapshot.fileCount = Number(res.fileCount) || 0;
+        snapshot.totalBytes = Number(res.totalBytes) || 0;
+      }
+      if (!snapshot.path || snapshot.fileCount <= 0) {
+        throw new Error('No save files found. Set Custom Save Path in Manage Game before creating a snapshot.');
       }
     } else {
       snapshot.path = `C:\\AppData\\Vapor\\Backups\\${game.id}\\${snapshotName}`;
@@ -418,11 +417,12 @@ export class LauncherService {
   async openSaveDirectory(game) {
     const rawAppId = game ? (game.appId || game.steamAppId || '') : '';
     const appId = /^\d+$/.test(String(rawAppId)) ? String(rawAppId) : '';
+    const customSavePath = game ? String(game.savePath || '') : '';
     console.log(`Opening save directory for game ${game?.title || 'Unknown'} (AppId: ${appId})...`);
 
     if (typeof window !== 'undefined' && window.VaporNative?.openSaveDirectory) {
       try {
-        await window.VaporNative.openSaveDirectory(appId);
+        await window.VaporNative.openSaveDirectory(appId, customSavePath);
       } catch (err) {
         console.error('Failed to open save directory natively:', err);
       }
@@ -450,7 +450,7 @@ export class LauncherService {
           appId,
           String(game.savePath || '')
         );
-        return Boolean(res && typeof res.restoredFiles === 'number');
+        return Boolean(res && Number(res.restoredFiles) > 0);
       } catch (e) {
         console.warn('Failed to restore save snapshot natively:', e);
         return false;

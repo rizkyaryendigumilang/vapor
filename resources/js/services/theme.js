@@ -8,6 +8,9 @@ export class ThemeService {
   constructor() {
     this.currentMode = 'dark';
     this.currentAccent = 'cyan';
+    this.uiScale = 100;
+    this.layoutDensity = 'comfortable';
+    this.gpuAcceleration = true;
     this._mediaQuery = null;
     this._mediaListener = null;
   }
@@ -15,6 +18,9 @@ export class ThemeService {
   init(settings = {}) {
     this.currentMode = settings.themeMode || 'dark';
     this.currentAccent = settings.themeAccent || 'cyan';
+    this.uiScale = Number(settings.uiScale) || 100;
+    this.layoutDensity = settings.layoutDensity || 'comfortable';
+    this.gpuAcceleration = settings.gpuAcceleration !== false;
     this.apply();
 
     // Listen for OS system theme changes if in 'system' mode
@@ -54,6 +60,21 @@ export class ThemeService {
     this.apply();
   }
 
+  setUiScale(scale) {
+    this.uiScale = Number(scale) || 100;
+    this.apply();
+  }
+
+  setLayoutDensity(density) {
+    this.layoutDensity = density === 'compact' ? 'compact' : 'comfortable';
+    this.apply();
+  }
+
+  setGpuAcceleration(enabled) {
+    this.gpuAcceleration = Boolean(enabled);
+    this.apply();
+  }
+
   toggleMode() {
     const nextMode = this.isLight() ? 'dark' : 'light';
     this.setMode(nextMode);
@@ -75,12 +96,22 @@ export class ThemeService {
       classList.push(`theme-${this.currentAccent}`);
     }
 
+    if (this.layoutDensity === 'compact') {
+      classList.push('density-compact');
+    }
+
+    if (!this.gpuAcceleration) {
+      classList.push('gpu-accel-off');
+    }
+
     if (document.body) {
       document.body.className = classList.join(' ');
     }
 
     if (document.documentElement) {
       document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+      document.documentElement.style.zoom =
+        this.uiScale && this.uiScale !== 100 ? String(this.uiScale / 100) : '';
     }
 
     const meta = document.querySelector('meta[name="color-scheme"]');

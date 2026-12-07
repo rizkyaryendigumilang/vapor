@@ -91,6 +91,23 @@ describe('LauncherService Game Execution & Playtime', () => {
       await launcher.highlightExecutable(game.executablePath);
     });
   });
+
+  it('should reject zero-file or failing native snapshot creation instead of saving phantom snapshot', async () => {
+    const beforeCount = (storageService.getGameById(game.id)?.saveSnapshots || []).length;
+    const prevWindow = globalThis.window;
+    globalThis.window = {
+      VaporNative: {
+        createSaveSnapshot: async () => ({ path: 'C:\\Backups\\empty', sourcePath: '', fileCount: 0, totalBytes: 0 })
+      }
+    };
+    try {
+      await assert.rejects(() => launcher.createSaveSnapshot(game), /No save files found/);
+      const reloaded = storageService.getGameById(game.id);
+      assert.equal(reloaded.saveSnapshots.length, beforeCount);
+    } finally {
+      globalThis.window = prevWindow;
+    }
+  });
 });
 
 describe('RecompLauncher Presets', () => {

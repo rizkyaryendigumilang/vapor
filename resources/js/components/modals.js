@@ -609,15 +609,15 @@ export class ModalsComponent {
           <div class="win11-dialog-body">
             <div class="win11-form-group">
               <label class="win11-form-label">Game Title</label>
-              <input type="text" id="edit-game-title" class="win11-form-input" value="${game.title}" />
+              <input type="text" id="edit-game-title" class="win11-form-input" value="${escapeHtml(game.title)}" />
             </div>
 
             <div class="win11-form-group">
-              <label class="win11-form-label">Primary Executable (.exe)</label>
+              <label class="win11-form-label">Primary Executable</label>
               <select id="select-executable" class="win11-form-select">
                 ${(game.availableExecutables || []).map(exe => `
-                  <option value="${exe.fullPath}" ${exe.fullPath === game.executablePath ? 'selected' : ''}>
-                    ${exe.name} (${exe.fullPath})
+                  <option value="${escapeHtml(exe.fullPath)}" ${exe.fullPath === game.executablePath ? 'selected' : ''}>
+                    ${escapeHtml(exe.name)} (${escapeHtml(exe.fullPath)})
                   </option>
                 `).join('')}
               </select>
@@ -625,7 +625,15 @@ export class ModalsComponent {
 
             <div class="win11-form-group">
               <label class="win11-form-label">Custom Launch Arguments</label>
-              <input type="text" id="edit-launch-args" class="win11-form-input" placeholder="-dx11 -windowed" value="${game.launchArgs || ''}" />
+              <input type="text" id="edit-launch-args" class="win11-form-input" placeholder="-dx11 -windowed" value="${escapeHtml(game.launchArgs || '')}" />
+            </div>
+
+            <div class="win11-form-group">
+              <label class="win11-form-label">Custom Save Directory (Optional)</label>
+              <div style="display: flex; gap: 8px;">
+                <input type="text" id="edit-save-path" class="win11-form-input" style="flex: 1;" placeholder="Auto-detect Goldberg / CODEX / RUNE saves or pick custom folder" value="${escapeHtml(game.savePath || '')}" />
+                <button type="button" class="win11-btn-standard" id="btn-browse-save-path">Browse...</button>
+              </div>
             </div>
 
             <!-- Controller & Macro Integration (DS4Windows Nexus) -->
@@ -664,7 +672,7 @@ export class ModalsComponent {
             <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px;">
               <input type="checkbox" id="edit-run-admin" ${game.runAsAdmin ? 'checked' : ''} />
               <label for="edit-run-admin" style="font-size: 12.5px; color: var(--win11-text-secondary); cursor: pointer;">
-                Run as Administrator (required for some cracked games)
+                Run as Administrator (note: UAC blocks parent env injection unless Vapor itself runs elevated)
               </label>
             </div>
 
@@ -685,11 +693,24 @@ export class ModalsComponent {
     document.getElementById('modal-close-btn')?.addEventListener('click', () => this.close());
     document.getElementById('modal-cancel-btn')?.addEventListener('click', () => this.close());
 
+    document.getElementById('btn-browse-save-path')?.addEventListener('click', async () => {
+      try {
+        const picked = await window.Neutralino?.os?.showFolderDialog?.('Select Game Save Directory');
+        if (picked) {
+          const input = document.getElementById('edit-save-path');
+          if (input) input.value = picked;
+        }
+      } catch (err) {
+        console.warn('Save directory picker canceled or failed:', err);
+      }
+    });
+
     document.getElementById('btn-save-game-changes')?.addEventListener('click', async () => {
       const title = document.getElementById('edit-game-title')?.value.trim() || '';
       const exeSelect = document.getElementById('select-executable');
       const exePath = exeSelect ? exeSelect.value : game.executablePath;
       const launchArgs = document.getElementById('edit-launch-args')?.value.trim() || '';
+      const savePath = document.getElementById('edit-save-path')?.value.trim() || '';
       const runAsAdmin = Boolean(document.getElementById('edit-run-admin')?.checked);
       const controllerProfileId = document.getElementById('edit-controller-profile')?.value || 'default';
       const macroSchemeId = document.getElementById('edit-macro-scheme')?.value || 'turbo_attack';
@@ -698,6 +719,7 @@ export class ModalsComponent {
       game.title = title || game.title;
       game.executablePath = exePath || game.executablePath;
       game.launchArgs = launchArgs;
+      game.savePath = savePath;
       game.runAsAdmin = runAsAdmin;
       game.controllerProfileId = controllerProfileId;
       game.macroSchemeId = macroSchemeId;
@@ -933,17 +955,17 @@ export class ModalsComponent {
                   <div class="win11-form-group">
                     <label class="win11-form-label">UI Scaling</label>
                     <select class="win11-form-select" id="settings-ui-scale">
-                      <option value="100" selected>100% (Default Windows Standard)</option>
-                      <option value="110">110% (Comfortable Large)</option>
-                      <option value="125">125% (High DPI Display)</option>
-                      <option value="90">90% (Compact Density)</option>
+                      <option value="100" ${Number(settings.uiScale || 100) === 100 ? 'selected' : ''}>100% (Default Standard)</option>
+                      <option value="110" ${Number(settings.uiScale) === 110 ? 'selected' : ''}>110% (Comfortable Large)</option>
+                      <option value="125" ${Number(settings.uiScale) === 125 ? 'selected' : ''}>125% (High DPI Display)</option>
+                      <option value="90" ${Number(settings.uiScale) === 90 ? 'selected' : ''}>90% (Compact Density)</option>
                     </select>
                   </div>
                   <div class="win11-form-group">
                     <label class="win11-form-label">Layout Spacing</label>
                     <select class="win11-form-select" id="settings-layout-density">
-                      <option value="comfortable" selected>Comfortable (Spacious Fluent)</option>
-                      <option value="compact">Compact (Dense Grid)</option>
+                      <option value="comfortable" ${(settings.layoutDensity || 'comfortable') === 'comfortable' ? 'selected' : ''}>Comfortable (Spacious Fluent)</option>
+                      <option value="compact" ${settings.layoutDensity === 'compact' ? 'selected' : ''}>Compact (Dense Grid)</option>
                     </select>
                   </div>
                 </div>
@@ -1506,6 +1528,21 @@ export class ModalsComponent {
       this.showToast('Theme Accent', `Accent color updated to ${newAccent}.`);
     });
 
+    // UI Scale & Layout Density
+    document.getElementById('settings-ui-scale')?.addEventListener('change', async (e) => {
+      const uiScale = parseInt(e.target.value, 10) || 100;
+      await storageService.saveSettings({ uiScale });
+      themeService.setUiScale(uiScale);
+      this.showToast('UI Scaling', `Interface scaling set to ${uiScale}%.`);
+    });
+
+    document.getElementById('settings-layout-density')?.addEventListener('change', async (e) => {
+      const layoutDensity = e.target.value === 'compact' ? 'compact' : 'comfortable';
+      await storageService.saveSettings({ layoutDensity });
+      themeService.setLayoutDensity(layoutDensity);
+      this.showToast('Layout Spacing', `Layout spacing set to ${layoutDensity}.`);
+    });
+
     // Folder Remove Buttons
     const removeBtns = document.querySelectorAll('.btn-remove-folder');
     removeBtns.forEach(btn => {
@@ -1530,7 +1567,32 @@ export class ModalsComponent {
     document.getElementById('ds4-profile-select')?.addEventListener('change', (e) => {
       controllerService.setActiveProfile(e.target.value);
       const p = controllerService.getActiveProfile();
+      const outputSel = document.getElementById('ds4-output-select');
+      const colorInput = document.getElementById('ds4-lightbar-color');
+      const rumbleSliderEl = document.getElementById('ds4-rumble-slider');
+      const rumbleLabelEl = document.getElementById('label-rumble');
+      const deadzoneSliderEl = document.getElementById('ds4-deadzone-slider');
+      const deadzoneLabelEl = document.getElementById('label-deadzone');
+      if (outputSel) outputSel.value = p.outputType || 'Xbox 360';
+      if (colorInput) colorInput.value = p.lightbarColor || '#0078d4';
+      if (rumbleSliderEl) rumbleSliderEl.value = p.rumbleIntensity ?? 80;
+      if (rumbleLabelEl) rumbleLabelEl.textContent = `${p.rumbleIntensity ?? 80}%`;
+      if (deadzoneSliderEl) deadzoneSliderEl.value = p.deadzoneLeft ?? 8;
+      if (deadzoneLabelEl) deadzoneLabelEl.textContent = `${p.deadzoneLeft ?? 8}%`;
       this.showToast('Controller Profile', `Active profile set to ${p.name}.`);
+    });
+
+    // DS4 Virtual Output Type Select
+    document.getElementById('ds4-output-select')?.addEventListener('change', (e) => {
+      const curProfile = controllerService.getActiveProfile();
+      curProfile.outputType = e.target.value;
+      controllerService.saveProfile(curProfile);
+      const profileSel = document.getElementById('ds4-profile-select');
+      if (profileSel) {
+        const selectedOpt = profileSel.options[profileSel.selectedIndex];
+        if (selectedOpt) selectedOpt.textContent = `${curProfile.name} (${curProfile.outputType})`;
+      }
+      this.showToast('Virtual Output', `${curProfile.name} mapped as virtual ${curProfile.outputType}.`);
     });
 
     // Lightbar Swatches
@@ -1652,7 +1714,10 @@ export class ModalsComponent {
       await storageService.saveSettings({ autoFetchCovers: Boolean(e.target.checked) });
     });
     document.getElementById('check-gpu-accel')?.addEventListener('change', async (e) => {
-      await storageService.saveSettings({ gpuAcceleration: Boolean(e.target.checked) });
+      const enabled = Boolean(e.target.checked);
+      await storageService.saveSettings({ gpuAcceleration: enabled });
+      themeService.setGpuAcceleration(enabled);
+      this.showToast('Graphics Compositing', enabled ? 'Visual transitions & blur effects enabled.' : 'Reduced visual effects active.');
     });
     document.getElementById('check-auto-ds4')?.addEventListener('change', async (e) => {
       await storageService.saveSettings({ autoStartDs4: Boolean(e.target.checked) });

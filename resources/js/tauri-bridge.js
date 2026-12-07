@@ -29,7 +29,8 @@
       invoke('create_save_snapshot', { gameId, snapshotName, appId, customSavePath }),
     restoreSaveSnapshot: (snapshotPath, appId = '', customSavePath = '') =>
       invoke('restore_save_snapshot', { snapshotPath, appId, customSavePath }),
-    openSaveDirectory: (appId = '') => invoke('open_save_directory', { appId }),
+    openSaveDirectory: (appId = '', customSavePath = '') =>
+      invoke('open_save_directory', { appId, customSavePath }),
     detectHardwareSpecs: () => invoke('detect_hardware_specs'),
     getDriveMediaType: (folderPath) => invoke('get_drive_media_type', { folderPath }),
     scanExecutables: (folderPath, maxDepth = 3) => invoke('scan_executables', { folderPath, maxDepth }),

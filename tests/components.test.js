@@ -372,6 +372,7 @@ describe('UI Components Integration & Render Tests', () => {
       assert.ok(mockContainer.innerHTML.includes('edit-controller-profile'), 'controller profile selector rendered');
       assert.ok(mockContainer.innerHTML.includes('edit-macro-scheme'), 'macro scheme selector rendered');
       assert.ok(mockContainer.innerHTML.includes('edit-auto-apply-controls'), 'auto-apply toggle rendered');
+      assert.ok(mockContainer.innerHTML.includes('edit-save-path'), 'custom save directory input rendered');
 
       modals.close();
       assert.equal(mockContainer.innerHTML, '');
@@ -412,6 +413,20 @@ describe('UI Components Integration & Render Tests', () => {
 
       themeService.setMode('dark');
       assert.equal(global.document.body.className, 'mode-dark theme-blue');
+    });
+
+    it('should apply UI scale, layout density, and GPU acceleration body/root styles', () => {
+      themeService.init({ themeMode: 'dark', themeAccent: 'cyan', uiScale: 110, layoutDensity: 'compact', gpuAcceleration: false });
+      assert.equal(global.document.documentElement.style.zoom, '1.1');
+      assert.ok(global.document.body.className.includes('density-compact'));
+      assert.ok(global.document.body.className.includes('gpu-accel-off'));
+
+      themeService.setUiScale(100);
+      themeService.setLayoutDensity('comfortable');
+      themeService.setGpuAcceleration(true);
+      assert.equal(global.document.documentElement.style.zoom, '');
+      assert.equal(global.document.body.className.includes('density-compact'), false);
+      assert.equal(global.document.body.className.includes('gpu-accel-off'), false);
     });
   });
 });

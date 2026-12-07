@@ -411,7 +411,7 @@ export class DetailViewComponent {
                 </div>
               </div>
               <button class="win11-btn-standard" id="btn-simulate-perf-run" style="font-size: 11.5px; padding: 5px 10px;">
-                <span>Log Test Benchmark Run</span>
+                <span>Log Test Telemetry (Simulated)</span>
               </button>
             </div>
 

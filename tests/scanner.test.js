@@ -2,7 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cleanGameTitle,
+  isSupportedGameBinary,
   isBlacklistedExecutable,
+  joinNativePath,
   scoreExecutable,
   detectEmulator,
   detectGameSource,
@@ -150,5 +152,22 @@ describe('REA Emulator Detection', () => {
     assert.equal(discovered.length, 1);
     assert.equal(discovered[0].title, 'Elden Ring');
     assert.equal(discovered[0].folderPath, 'D:\\Games\\Elden Ring [FitGirl Repack]');
+  });
+
+  it('should support multi-OS binary extensions and native path joining', async () => {
+    assert.equal(isSupportedGameBinary('Hades.AppImage'), true);
+    assert.equal(isSupportedGameBinary('Celeste.app'), true);
+    assert.equal(isSupportedGameBinary('HollowKnight.x86_64'), true);
+    assert.equal(isSupportedGameBinary('launch.sh'), true);
+    assert.equal(isBlacklistedExecutable('Hades.AppImage'), false);
+    assert.equal(isBlacklistedExecutable('readme.txt'), true);
+
+    assert.equal(joinNativePath('/home/rizky/Games', 'Hades II', 'Hades2.AppImage'), '/home/rizky/Games/Hades II/Hades2.AppImage');
+    assert.equal(joinNativePath('D:\\Games\\', 'Elden Ring', 'Game'), 'D:\\Games\\Elden Ring\\Game');
+
+    const scanner = new ScannerService();
+    const posixGames = await scanner.scanLibraryFolder('/home/rizky/Games/Hollow Knight');
+    assert.equal(posixGames[0].folderPath, '/home/rizky/Games/Hollow Knight');
+    assert.equal(posixGames[0].executablePath, '/home/rizky/Games/Hollow Knight/HollowKnight.AppImage');
   });
 });

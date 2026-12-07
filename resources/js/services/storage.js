@@ -75,6 +75,8 @@ export const DEFAULT_SETTINGS = {
   language: 'en', // 'en' | 'id'
   themeMode: 'dark', // 'dark' | 'light' | 'system'
   themeAccent: 'cyan', // 'cyan' | 'blue' | 'green' | 'amber'
+  uiScale: 100, // 90 | 100 | 110 | 125
+  layoutDensity: 'comfortable', // 'comfortable' | 'compact'
   hotkeys: { ...DEFAULT_HOTKEYS }
 };
 
