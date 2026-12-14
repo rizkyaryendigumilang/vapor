@@ -71,6 +71,14 @@ describe('Tauri v2 Rust Bridge (Zero-Shell Security Mode)', () => {
     const upd = await sandbox.window.VaporNative.checkForUpdates('owner/repo');
     assert.equal(upd.updateAvailable, true);
 
+    await sandbox.window.VaporNative.inspectGameGraphics('D:\\Games\\Game.exe');
+    await sandbox.window.VaporNative.applyWindowsGpuProfile('D:\\Games\\Game.exe', 'high_performance', true, true);
+    await sandbox.window.VaporNative.resetWindowsGpuProfile('D:\\Games\\Game.exe');
+    await sandbox.window.VaporNative.trimLauncherResources();
+    await sandbox.window.VaporNative.endSessionTuning(true, null);
+    await sandbox.window.VaporNative.checkGameSessionPid(4242, 'D:\\Games');
+    await sandbox.window.VaporNative.backupGameSavesCopy('g1', '1234', '');
+
     assert.deepEqual(calls.map((c) => c.cmd), [
       'storage_get',
       'dialog_pick_folder',
@@ -80,7 +88,23 @@ describe('Tauri v2 Rust Bridge (Zero-Shell Security Mode)', () => {
       'restore_save_snapshot',
       'cache_cover_image',
       'read_image_data_uri',
-      'check_for_updates'
+      'check_for_updates',
+      'inspect_game_graphics',
+      'apply_windows_gpu_profile',
+      'reset_windows_gpu_profile',
+      'trim_launcher_resources',
+      'end_session_tuning',
+      'check_game_session_pid',
+      'backup_game_saves_copy'
     ]);
+  });
+
+  it('should match every invoked Tauri command in tauri-bridge.js to src-tauri/src/lib.rs', () => {
+    const libRs = fs.readFileSync(new URL('../src-tauri/src/lib.rs', import.meta.url), 'utf8');
+    const invokedCmds = [...bridgeCode.matchAll(/invoke\('([a-z0-9_]+)'/g)].map((m) => m[1]);
+    assert.ok(invokedCmds.length >= 25);
+    for (const cmd of new Set(invokedCmds)) {
+      assert.ok(libRs.includes(cmd), `Bridge command '${cmd}' missing from src-tauri/src/lib.rs handler list`);
+    }
   });
 });

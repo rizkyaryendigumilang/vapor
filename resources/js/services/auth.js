@@ -397,7 +397,19 @@ export class AuthService {
       iat: Date.now(),
       exp: Date.now() + (7 * 24 * 60 * 60 * 1000)
     };
-    return `vpr_${Buffer.from(JSON.stringify(payload)).toString('base64')}`;
+    const jsonStr = JSON.stringify(payload);
+    let encoded;
+    if (typeof Buffer !== 'undefined') {
+      encoded = Buffer.from(jsonStr, 'utf8').toString('base64');
+    } else if (typeof btoa === 'function') {
+      const bytes = new TextEncoder().encode(jsonStr);
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      encoded = btoa(bin);
+    } else {
+      encoded = encodeURIComponent(jsonStr);
+    }
+    return `vpr_${encoded}`;
   }
 
   // --- Admin User Management (Role assignment) ---

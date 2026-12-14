@@ -17,7 +17,7 @@ export class GridViewComponent {
     this.onGameHover = onGameHover;
     this.onContextMenu = onContextMenu;
     try {
-      this.viewMode = (typeof localStorage !== 'undefined' && localStorage.getItem('vapor_view_mode')) || 'grid';
+      this.viewMode = storageService.getSettings()?.preferredView === 'list' ? 'list' : 'grid';
       this.cardSize = (typeof localStorage !== 'undefined' && localStorage.getItem('vapor_card_size')) || 'medium';
     } catch {
       this.viewMode = 'grid'; // 'grid' | 'list'
@@ -50,20 +50,9 @@ export class GridViewComponent {
     this.viewMode = mode;
     try {
       storageService.saveSettings({ preferredView: mode });
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('vapor_view_mode', mode);
-      }
     } catch {}
     if (typeof window !== 'undefined' && window.vaporApp) {
       window.vaporApp.viewMode = mode;
-      const viewToggleLabel = document.getElementById('view-toggle-label');
-      const viewToggleIcon = document.getElementById('view-toggle-icon');
-      if (viewToggleLabel) viewToggleLabel.textContent = mode === 'list' ? 'List' : 'Cards';
-      if (viewToggleIcon) {
-        viewToggleIcon.innerHTML = mode === 'list'
-          ? '<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>'
-          : '<path d="M4 11h5V5H4v6zm0 7h5v-6H4v6zm6 0h5v-6h-5v6zm6 0h5v-6h-5v6zm-6-7h5V5h-5v6zm6-6v6h5V5h-5z"/>';
-      }
     }
   }
 
@@ -204,7 +193,7 @@ export class GridViewComponent {
     const isRunning = launcherService.isGameRunning(game.id);
 
     // Smooth backdrop transition
-    heroCard.style.backgroundImage = `url('${game.bannerUrl || game.coverUrl || '/icons/fluent_logo.png'}')`;
+    heroCard.style.backgroundImage = `url('${safeUrl(game.bannerUrl || game.coverUrl, '/icons/fluent_logo.png')}')`;
 
     // Trigger subtle content fade animation
     const heroContent = document.getElementById('hero-content');
@@ -232,8 +221,8 @@ export class GridViewComponent {
 
     const heroMeta = document.getElementById('hero-meta');
     if (heroMeta) {
-      const genres = (game.genres && game.genres.length > 0) ? `<span>&bull;</span><span>${game.genres.slice(0, 2).join(', ')}</span>` : '';
-      heroMeta.innerHTML = `<span>${game.formattedPlaytime} logged</span>${genres}`;
+      const genres = (game.genres && game.genres.length > 0) ? `<span>&bull;</span><span>${escapeHtml(game.genres.slice(0, 2).join(', '))}</span>` : '';
+      heroMeta.innerHTML = `<span>${escapeHtml(game.formattedPlaytime || 'Never played')} logged</span>${genres}`;
     }
 
     // Update play button state and label
@@ -272,7 +261,7 @@ export class GridViewComponent {
         ${(spotlightGame && !this.isHeroCollapsed) ? `
           <!-- Windows 11 / Minimalist Spotlight Hero Card with Dynamic Carousel -->
           <div class="win11-hero-container" id="hero-container" style="position: relative;">
-            <div class="win11-hero-card" id="hero-card" style="background-image: url('${spotlightGame.bannerUrl || spotlightGame.coverUrl || '/icons/fluent_logo.png'}');">
+            <div class="win11-hero-card" id="hero-card" style="background-image: url('${safeUrl(spotlightGame.bannerUrl || spotlightGame.coverUrl, '/icons/fluent_logo.png')}');">
               
               <!-- Previous & Next Navigation Controls (Shown on hover if > 1 game) -->
               ${totalHeroGames > 1 ? `
@@ -304,12 +293,12 @@ export class GridViewComponent {
               <div class="win11-hero-overlay"></div>
               <div class="win11-hero-content" id="hero-content">
                 ${spotlightGame.logoUrl ? `
-                  <img class="win11-hero-logo" id="hero-logo" src="${safeUrl(spotlightGame.logoUrl, '')}" onerror="this.style.display='none'" alt="${escapeHtml(spotlightGame.title)} logo" />
+                  <img class="win11-hero-logo" id="hero-logo" src="${safeUrl(spotlightGame.logoUrl, '')}" data-fallback="hide" alt="${escapeHtml(spotlightGame.title)} logo" />
                 ` : '<div id="hero-logo" style="display: none;"></div>'}
                 <h1 class="win11-hero-title" id="hero-title">${escapeHtml(spotlightGame.title)}</h1>
                 <div class="win11-hero-meta" id="hero-meta">
-                  <span>${spotlightGame.formattedPlaytime} logged</span>
-                  ${(spotlightGame.genres && spotlightGame.genres.length > 0) ? `<span>&bull;</span><span>${spotlightGame.genres.slice(0, 2).join(', ')}</span>` : ''}
+                  <span>${escapeHtml(spotlightGame.formattedPlaytime || 'Never played')} logged</span>
+                  ${(spotlightGame.genres && spotlightGame.genres.length > 0) ? `<span>&bull;</span><span>${escapeHtml(spotlightGame.genres.slice(0, 2).join(', '))}</span>` : ''}
                 </div>
                 <div class="win11-hero-actions" id="hero-actions">
                   <button class="win11-play-btn ${isSpotlightRunning ? 'running' : ''}" id="btn-spotlight-play">
@@ -486,7 +475,7 @@ export class GridViewComponent {
       }
 
       card.innerHTML = `
-        <img class="win11-poster" src="${safeUrl(game.coverUrl, '/icons/fluent_logo.png')}" loading="lazy" decoding="async" onerror="this.src='/icons/fluent_logo.png'" alt="${escapeHtml(game.title)}" />
+        <img class="win11-poster" src="${safeUrl(game.coverUrl, '/icons/fluent_logo.png')}" loading="lazy" decoding="async" data-fallback="/icons/fluent_logo.png" alt="${escapeHtml(game.title)}" />
         ${archBadge ? `<span class="win11-card-arch ${archClass}">${escapeHtml(archBadge)}</span>` : ''}
         ${isRunning ? '<span class="win11-badge-running">Running</span>' : ''}
         
@@ -652,7 +641,7 @@ export class GridViewComponent {
 
       row.innerHTML = `
         <div style="display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0;">
-          <img class="win11-list-cover" src="${safeUrl(game.coverUrl, '/icons/fluent_logo.png')}" onerror="this.src='/icons/fluent_logo.png'" alt="${escapeHtml(game.title)} cover" />
+          <img class="win11-list-cover" src="${safeUrl(game.coverUrl, '/icons/fluent_logo.png')}" data-fallback="/icons/fluent_logo.png" alt="${escapeHtml(game.title)} cover" />
           <div style="min-width: 0;">
             <div style="font-size: 13.5px; font-weight: 700; color: var(--win11-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(game.title)}</div>
             <div style="font-size: 11.5px; color: var(--win11-text-secondary); margin-top: 2px;">

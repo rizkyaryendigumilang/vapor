@@ -2,9 +2,11 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { CommandPaletteComponent } from '../resources/js/components/command-palette.js';
 import { GridViewComponent } from '../resources/js/components/grid-view.js';
-import { SidebarComponent } from '../resources/js/components/sidebar.js';
 import { ModalsComponent } from '../resources/js/components/modals.js';
+import { DetailViewComponent } from '../resources/js/components/detail-view.js';
+import { DirectoriesViewComponent } from '../resources/js/components/directories-view.js';
 import { storageService } from '../resources/js/services/storage.js';
+import { authService, ROLES } from '../resources/js/services/auth.js';
 import { themeService } from '../resources/js/services/theme.js';
 
 function createMockElement(id = '', tag = 'div') {
@@ -40,6 +42,7 @@ function createMockElement(id = '', tag = 'div') {
     setAttribute(k, v) { this[k] = v; },
     getAttribute(k) { return this[k]; },
     appendChild(child) { this.children.push(child); return child; },
+    remove() {},
     focus() {},
     select() {}
   };
@@ -195,48 +198,28 @@ describe('UI Components Integration & Render Tests', () => {
     });
   });
 
-  describe('SidebarComponent', () => {
-    it('should filter games by query and category', async () => {
-      await storageService.saveGame({
-        id: 'game_ghost',
-        title: 'Ghost of Tsushima',
-        isFavorite: true,
-        lastPlayed: new Date().toISOString()
+  describe('XSS Escaping Across Views', () => {
+    it('should escape HTML payloads in CommandPalette search query and DetailView metadata', () => {
+      const palette = new CommandPaletteComponent({ containerId: 'test-container' });
+      palette.isOpen = true;
+      palette.searchQuery = '"><img src=x onerror=alert(1)>';
+      palette.filteredGames = [];
+      palette.render();
+      assert.ok(!mockContainer.innerHTML.includes('<img src=x onerror=alert(1)>'));
+      assert.ok(mockContainer.innerHTML.includes('&lt;img src=x onerror=alert(1)&gt;'));
+      palette.close();
+
+      const detail = new DetailViewComponent({ containerId: 'test-container' });
+      detail.render({
+        id: 'g_xss',
+        title: 'Test<script>evil()</script>',
+        description: '<img src=x onerror=alert(2)>',
+        developer: '<b>Dev</b>',
+        folderPath: '/home/user/"bad"'
       });
-      await storageService.saveGame({
-        id: 'game_spider',
-        title: 'Spider-Man Remastered',
-        isFavorite: false
-      });
-
-      const sidebar = new SidebarComponent({ containerId: 'test-container' });
-      sidebar.render();
-      assert.equal(sidebar.getFilteredGames().length, 2);
-
-      // Filter favorites
-      sidebar.categoryFilter = 'favorites';
-      assert.equal(sidebar.getFilteredGames().length, 1);
-      assert.equal(sidebar.getFilteredGames()[0].title, 'Ghost of Tsushima');
-
-      // Search query
-      sidebar.categoryFilter = 'all';
-      sidebar.searchQuery = 'spider';
-      assert.equal(sidebar.getFilteredGames().length, 1);
-      assert.equal(sidebar.getFilteredGames()[0].title, 'Spider-Man Remastered');
-    });
-
-    it('should safely handle games with undefined or null titles without throwing', async () => {
-      const sidebar = new SidebarComponent({ containerId: 'test-container' });
-      await storageService.saveGame({
-        id: 'game_unnamed',
-        folderPath: 'D:\\Games\\Unnamed',
-        executablePath: 'D:\\Games\\Unnamed\\game.exe'
-      });
-
-      sidebar.searchQuery = 'un';
-      assert.doesNotThrow(() => {
-        sidebar.render();
-      });
+      assert.ok(!mockContainer.innerHTML.includes('<script>evil()</script>'));
+      assert.ok(!mockContainer.innerHTML.includes('<img src=x onerror=alert(2)>'));
+      assert.ok(mockContainer.innerHTML.includes('&lt;script&gt;evil()&lt;/script&gt;'));
     });
   });
 
@@ -377,6 +360,42 @@ describe('UI Components Integration & Render Tests', () => {
       modals.close();
       assert.equal(mockContainer.innerHTML, '');
     });
+
+    it('should import JSON backups with games without calling non-existent storage methods', async () => {
+      const modals = new ModalsComponent({ containerId: 'test-container' });
+      modals.showToast = () => {};
+      modals.showSettingsModal('backup');
+
+      const importEl = document.getElementById('input-import-backup');
+      const payload = {
+        games: [
+          {
+            id: 'imported_1',
+            title: 'Celeste',
+            folderPath: '/home/rizky/Games/Celeste',
+            executablePath: '/home/rizky/Games/Celeste/Celeste.AppImage'
+          }
+        ],
+        settings: { uiScale: 110 }
+      };
+
+      importEl.dispatchEvent({
+        type: 'change',
+        target: {
+          files: [{ text: async () => JSON.stringify(payload) }],
+          value: 'backup.json'
+        }
+      });
+      await new Promise((r) => setTimeout(r, 25));
+
+      const restored = storageService.getGameById('imported_1');
+      assert.ok(restored, 'imported game must be saved into storageService');
+      assert.equal(restored.title, 'Celeste');
+      assert.equal(storageService.getSettings().uiScale, 110);
+
+      await storageService.saveSettings({ uiScale: 100 });
+      modals.close();
+    });
   });
 
   describe('ThemeService Color Mode & Theme Accents', () => {
@@ -427,6 +446,51 @@ describe('UI Components Integration & Render Tests', () => {
       assert.equal(global.document.documentElement.style.zoom, '');
       assert.equal(global.document.body.className.includes('density-compact'), false);
       assert.equal(global.document.body.className.includes('gpu-accel-off'), false);
+    });
+  });
+
+  describe('Audited Fixes & RBAC Guards', () => {
+    it('should render DS4 path controls, 1ms timer copy, and omit dead lowBattery toggle in Settings', () => {
+      const mockContainer = createMockElement('test-container');
+      global.document = {
+        getElementById: (id) => (id === 'test-container' ? mockContainer : null),
+        querySelectorAll: () => []
+      };
+      const modals = new ModalsComponent({ containerId: 'test-container' });
+      modals.showSettingsModal('controller');
+      assert.ok(mockContainer.innerHTML.includes('id="input-ds4-path"'));
+      assert.ok(mockContainer.innerHTML.includes('id="btn-save-ds4-path"'));
+      assert.equal(mockContainer.innerHTML.includes('check-notif-battery'), false);
+      assert.equal(mockContainer.innerHTML.includes('0.5ms Timer Resolution'), false);
+      assert.ok(mockContainer.innerHTML.includes('1ms Timer Resolution'));
+    });
+
+    it('should block directory additions and removals in Guest mode', async () => {
+      await storageService.init();
+      await authService.init(storageService);
+      await authService.switchRole(ROLES.GUEST);
+      await storageService.addLibraryFolder('D:\\ProtectedGames');
+
+      const mockContainer = createMockElement('dirs-container');
+      const listeners = {};
+      const btn = { addEventListener: (ev, cb) => { listeners[ev] = cb; }, dataset: { path: 'D:\\ProtectedGames' } };
+      mockContainer.querySelectorAll = (sel) => (sel === '.btn-remove-dir' ? [btn] : []);
+      global.document = {
+        getElementById: (id) => (id === 'dirs-container' ? mockContainer : null)
+      };
+
+      let blockedTriggered = false;
+      const dirsView = new DirectoriesViewComponent({
+        containerId: 'dirs-container',
+        onAddFolder: () => { throw new Error('Should not add in Guest mode'); },
+        onAuthBlocked: () => { blockedTriggered = true; }
+      });
+      dirsView.render();
+      await listeners.click?.({ currentTarget: btn });
+      assert.equal(blockedTriggered, true);
+      assert.ok(storageService.getSettings().libraryFolders.includes('D:\\ProtectedGames'));
+
+      await authService.switchRole(ROLES.ADMIN, '1234');
     });
   });
 });

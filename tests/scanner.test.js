@@ -170,4 +170,64 @@ describe('REA Emulator Detection', () => {
     assert.equal(posixGames[0].folderPath, '/home/rizky/Games/Hollow Knight');
     assert.equal(posixGames[0].executablePath, '/home/rizky/Games/Hollow Knight/HollowKnight.AppImage');
   });
+
+  it('should NOT misindex a non-standard parent collection folder as a phantom game and should skip bin subfolders', async () => {
+    const prevWindow = globalThis.window;
+    const mockFs = {
+      'D:\\Koleksi': [
+        { entry: 'Elden Ring', type: 'DIRECTORY' },
+        { entry: 'Hollow Knight', type: 'DIRECTORY' }
+      ],
+      'D:\\Koleksi\\Elden Ring': [{ entry: 'EldenRing.exe', type: 'FILE' }],
+      'D:\\Koleksi\\Hollow Knight': [{ entry: 'HollowKnight.exe', type: 'FILE' }],
+      'D:\\Games\\Cyberpunk 2077': [
+        { entry: 'bin', type: 'DIRECTORY' }
+      ],
+      'D:\\Games\\Cyberpunk 2077\\bin': [
+        { entry: 'x64', type: 'DIRECTORY' }
+      ],
+      'D:\\Games\\Cyberpunk 2077\\bin\\x64': [
+        { entry: 'Cyberpunk2077.exe', type: 'FILE' }
+      ]
+    };
+    const scanTree = (root) => {
+      const out = [];
+      for (const item of (mockFs[root] || [])) {
+        const full = `${root}\\${item.entry}`;
+        if (item.type === 'FILE') out.push({ name: item.entry, fullPath: full, relativePath: item.entry });
+        else if (item.type === 'DIRECTORY') {
+          for (const sub of scanTree(full)) {
+            out.push({ ...sub, relativePath: `${item.entry}\\${sub.relativePath}` });
+          }
+        }
+      }
+      return out;
+    };
+    globalThis.window = {
+      NL_PORT: 'tauri',
+      NL_TOKEN: 'tauri-native',
+      Neutralino: {
+        filesystem: {
+          readDirectory: async (p) => mockFs[p] || [],
+          readFile: async () => '',
+          getStats: async () => { throw new Error('nope'); }
+        }
+      },
+      VaporNative: {
+        scanExecutables: async (root) => scanTree(root)
+      }
+    };
+    try {
+      const scanner = new ScannerService();
+      scanner.init();
+      const collectionRes = await scanner.scanLibraryFolder('D:\\Koleksi');
+      assert.deepEqual(collectionRes.map((g) => g.title), ['Elden Ring', 'Hollow Knight']);
+
+      const singleGameRes = await scanner.scanLibraryFolder('D:\\Games\\Cyberpunk 2077');
+      assert.equal(singleGameRes.length, 1);
+      assert.equal(singleGameRes[0].title, 'Cyberpunk 2077');
+    } finally {
+      globalThis.window = prevWindow;
+    }
+  });
 });

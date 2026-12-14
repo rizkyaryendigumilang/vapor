@@ -29,14 +29,14 @@ cp "${REPO_ROOT}/src-tauri/icons/icon.png" "${STAGE}/usr/share/icons/hicolor/256
 
 cat > "${STAGE}/usr/share/applications/${PKG_NAME}.desktop" <<EOF
 [Desktop Entry]
-Name=Vapor Launche
-Comment=Ultra-lightweight Rust desktop game launche
+Name=Vapor Launcher
+Comment=Ultra-lightweight Rust desktop game launcher
 Exec=/usr/bin/${PKG_NAME}
 Icon=${PKG_NAME}
 Terminal=false
 Type=Application
 Categories=Game;Utility;
-StartupWMClass=vapor-launche
+StartupWMClass=vapor-launcher
 EOF
 
 INSTALLED_KB=$(du -sk "${STAGE}/usr" | cut -f1)
@@ -47,9 +47,9 @@ Section: games
 Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_KB}
-Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libssl3 | libssl1.1
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1 | libappindicator3-1, libssl3 | libssl1.1
 Maintainer: Vapor Team <noreply@vapor.local>
-Description: Ultra-lightweight native Rust desktop game launche
+Description: Ultra-lightweight native Rust desktop game launcher
  Steam-style native offline game launcher powered by Rust and Tauri v2.
 EOF
 

@@ -4,6 +4,8 @@ import { performanceService, DEFAULT_PERFORMANCE_PROFILE } from '../resources/js
 import { storageService } from '../resources/js/services/storage.js';
 import { Game } from '../resources/js/models/game.js';
 import { DetailViewComponent } from '../resources/js/components/detail-view.js';
+import { OptimizerViewComponent } from '../resources/js/components/optimizer-view.js';
+import { themeService } from '../resources/js/services/theme.js';
 
 describe('Performance Diagnostics, Smart Optimization & Frametime Analyzer', () => {
   beforeEach(async () => {
@@ -160,6 +162,24 @@ describe('Performance Diagnostics, Smart Optimization & Frametime Analyzer', () 
     assert.ok(comparison.stutterReductionPct >= 0, 'stutter reduction % should be positive');
   });
 
+  it('should NOT fabricate random CPU/RAM/stutter numbers when recording non-simulated real session logs', async () => {
+    const game = new Game({
+      id: 'game_real_session_test',
+      title: 'Real Session Game',
+      folderPath: 'D:\\Games\\Real',
+      executablePath: 'D:\\Games\\Real\\real.exe'
+    });
+    await storageService.saveGame(game);
+
+    const entry = await performanceService.recordSessionTelemetry(game.id, { durationSeconds: 240, simulated: false });
+    assert.equal(entry.durationSeconds, 240);
+    assert.equal(entry.simulated, false);
+    assert.equal(entry.avgCpuPct, null);
+    assert.equal(entry.peakRamMb, null);
+    assert.equal(entry.stabilityScore, null);
+    assert.equal(entry.stutterEvents, null);
+  });
+
   it('should render Performance & Tuning tab with bottleneck radar and profile manager in DetailViewComponent', () => {
     const mockContainer = {
       innerHTML: '',
@@ -195,6 +215,85 @@ describe('Performance Diagnostics, Smart Optimization & Frametime Analyzer', () 
     assert.ok(html.includes('Performance Diagnostics & Bottleneck Radar'), 'must render bottleneck radar header');
     assert.ok(html.includes('id="btn-apply-smart-optimizations"'), 'must render 1-click smart optimization button');
     assert.ok(html.includes('id="btn-save-perf-profile"'), 'must render save profile button');
+    assert.ok(html.includes('id="perf-gpu-pref-select"'), 'must render Windows GPU adapter selector');
+    assert.ok(html.includes('id="perf-check-fso"'), 'must render Fullscreen Optimizations bypass checkbox');
+    assert.ok(html.includes('id="btn-inspect-game-gfx"'), 'must render engine & graphics DLL inspect button');
     assert.ok(html.includes('FPS & Frametime Stability Analyzer'), 'must render frametime analyzer section');
+  });
+
+  it('should render dedicated GPU Optimizer menu, emit engine-aware flags, and toggle low-GPU gaming mode', async () => {
+    const mockContainer = {
+      innerHTML: '',
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener: () => {}
+    };
+    const mockBody = { className: '' };
+    const mockDocEl = { style: {} };
+    global.document = {
+      body: mockBody,
+      documentElement: mockDocEl,
+      getElementById: (id) => (id === 'opt-test-container' ? mockContainer : null),
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+
+    const ueGame = new Game({
+      id: 'game_ue_vulkan',
+      title: 'Black Myth Wukong',
+      folderPath: 'D:\\Games\\Black Myth Wukong',
+      executablePath: 'D:\\Games\\Black Myth Wukong\\b1\\Binaries\\Win64\\b1-Win64-Shipping.exe',
+      performanceProfile: {
+        renderer: 'vulkan_dxvk',
+        enableDxvkAsync: true,
+        shaderCacheBoost: true,
+        gpuPreference: 'high_performance',
+        disableFullscreenOptimizations: true,
+        highDpiAware: true,
+        detectedEngine: 'Unreal Engine'
+      }
+    });
+    await storageService.saveGame(ueGame);
+
+    const launchParams = performanceService.buildLaunchParameters(ueGame);
+    assert.equal(launchParams.extraArgs, '-vulkan', 'Unreal Engine should receive -vulkan instead of -force-vulkan');
+    assert.equal(launchParams.gpuPreference, 'high_performance');
+    assert.equal(launchParams.disableFullscreenOptimizations, true);
+    assert.equal(launchParams.envVars['__GL_SHADER_DISK_CACHE'], '1');
+
+    themeService.init({ themeMode: 'dark', gpuAcceleration: true });
+    themeService.setGamingLowGpuMode(true);
+    assert.ok(mockBody.className.includes('gpu-accel-off'));
+    assert.ok(mockBody.className.includes('gaming-low-gpu'));
+    themeService.setGamingLowGpuMode(false);
+    assert.equal(mockBody.className.includes('gaming-low-gpu'), false);
+
+    const optView = new OptimizerViewComponent({ containerId: 'opt-test-container' });
+    optView.render();
+    assert.ok(mockContainer.innerHTML.includes('GPU &amp; Hardware Optimizer'));
+    assert.ok(mockContainer.innerHTML.includes('id="btn-opt-all-games"'));
+    assert.ok(mockContainer.innerHTML.includes('id="btn-opt-reset-all"'));
+    assert.ok(mockContainer.innerHTML.includes('id="opt-global-dgpu"'));
+    assert.ok(mockContainer.innerHTML.includes('btn-reset-game-gpu'));
+    assert.ok(mockContainer.innerHTML.includes('Black Myth Wukong'));
+
+    let resetCalledExe = null;
+    const prevWin = globalThis.window;
+    globalThis.window = {
+      VaporNative: {
+        resetWindowsGpuProfile: async (exe) => {
+          resetCalledExe = exe;
+          return { gpuPreference: 'default', disableFullscreenOptimizations: false, highDpiAware: false };
+        }
+      }
+    };
+    try {
+      const reverted = await performanceService.resetHardwareAccelerationProfile(ueGame);
+      assert.equal(resetCalledExe, ueGame.executablePath);
+      assert.equal(reverted.gpuPreference, 'default');
+      assert.equal(reverted.disableFullscreenOptimizations, false);
+    } finally {
+      globalThis.window = prevWin;
+    }
   });
 });

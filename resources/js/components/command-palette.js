@@ -35,6 +35,7 @@ export class CommandPaletteComponent {
       { id: 'stats', title: '>stats', desc: 'View gaming activity metrics and play time' },
       { id: 'add', title: '>add', desc: 'Add new game or library directory' },
       { id: 'perf', title: '>perf', desc: 'Hardware diagnostics, bottleneck radar & game optimizer' },
+      { id: 'optimizer', title: '>optimizer', desc: 'Open GPU & Hardware Acceleration Optimizer menu' },
       { id: 'diagnostics', title: '>diagnostics', desc: 'Inspect system CPU, GPU, VRAM, and storage health' },
       { id: 'profile', title: '>profile', desc: 'Switch security profile role (Owner / User Luar)' },
       { id: 'theme', title: '>theme', desc: 'Toggle Light / Dark mode color scheme (Ctrl + D)' },
@@ -80,7 +81,7 @@ export class CommandPaletteComponent {
       if (this.filteredActions.length === 0) {
         return `
           <div class="wox-empty">
-            <span>No action matching "${this.searchQuery}"</span>
+            <span>No action matching "${escapeHtml(this.searchQuery)}"</span>
           </div>
         `;
       }
@@ -101,7 +102,7 @@ export class CommandPaletteComponent {
     if (this.filteredGames.length === 0) {
       return `
         <div class="wox-empty">
-          <span>No games found matching "${this.searchQuery}"</span>
+          <span>No games found matching "${escapeHtml(this.searchQuery)}"</span>
         </div>
       `;
     }
@@ -111,10 +112,10 @@ export class CommandPaletteComponent {
       const gameRunning = launcherService.isGameRunning(game.id);
       return `
         <div class="wox-item ${active ? 'active' : ''}" data-type="game" data-index="${idx}">
-          <img class="wox-item-icon" src="${safeUrl(game.coverUrl, '/icons/fluent_logo.png')}" onerror="this.src='/icons/fluent_logo.png'" alt="${escapeHtml(game.title)} cover" />
+          <img class="wox-item-icon" src="${safeUrl(game.coverUrl, '/icons/fluent_logo.png')}" data-fallback="/icons/fluent_logo.png" alt="${escapeHtml(game.title)} cover" />
           <div class="wox-item-info">
             <div class="wox-item-title">${escapeHtml(game.title)}</div>
-            <div class="wox-item-sub">${(game.executablePath || '').replace(/^.*[\\\/]/, '')} &bull; ${game.formattedPlaytime}</div>
+            <div class="wox-item-sub">${escapeHtml((game.executablePath || '').replace(/^.*[\\\/]/, ''))} &bull; ${escapeHtml(game.formattedPlaytime || '')}</div>
           </div>
           ${gameRunning ? '<span class="wox-item-badge running">Running</span>' : '<span class="wox-item-badge">x64</span>'}
         </div>
@@ -145,7 +146,7 @@ export class CommandPaletteComponent {
 
     return `
       <div class="wox-preview-cover-wrapper">
-        <img class="wox-preview-cover" src="${safeUrl(selectedGame.coverUrl, '/icons/fluent_logo.png')}" onerror="this.src='/icons/fluent_logo.png'" alt="${escapeHtml(selectedGame.title)} cover preview" />
+        <img class="wox-preview-cover" src="${safeUrl(selectedGame.coverUrl, '/icons/fluent_logo.png')}" data-fallback="/icons/fluent_logo.png" alt="${escapeHtml(selectedGame.title)} cover preview" />
       </div>
 
       <div class="wox-preview-content">
@@ -203,7 +204,7 @@ export class CommandPaletteComponent {
               id="wox-search-input" 
               class="wox-input" 
               placeholder="Search library or type > for actions (>play, >saves, >folder, >rescan)..." 
-              value="${this.searchQuery}"
+              value="${escapeHtml(this.searchQuery)}"
               autocomplete="off"
               spellcheck="false"
             />

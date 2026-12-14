@@ -29,6 +29,7 @@ concurrency:
 jobs:
   prepare:
     name: Resolve Release Version
+    if: "!startsWith(github.event.head_commit.message, 'chore(release):') || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'"
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
@@ -175,6 +176,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release (Windows + Linux + macOS + SHA256SUMS)
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: [prepare, build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     steps:

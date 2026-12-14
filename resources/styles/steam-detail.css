@@ -1,0 +1,1030 @@
+/* ==========================================================================
+   Steam Desktop Classic Dual Cover & Detail Hub Layout
+   ========================================================================== */
+.steam-detail-hero {
+  position: relative;
+  width: 100%;
+  min-height: 380px;
+  background-size: cover;
+  background-position: center 20%;
+  display: flex;
+  align-items: flex-end;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.steam-detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: 
+    linear-gradient(180deg, rgba(15, 17, 23, 0.4) 0%, rgba(15, 17, 23, 0.85) 60%, var(--win11-bg-base) 100%),
+    linear-gradient(90deg, rgba(15, 17, 23, 0.95) 0%, rgba(15, 17, 23, 0.5) 50%, rgba(15, 17, 23, 0.25) 100%);
+  pointer-events: none;
+}
+
+.steam-detail-header-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 32px 36px 24px 36px;
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+}
+
+/* Vertical Poster Capsule (600x900) on Left */
+.steam-cover-capsule {
+  position: relative;
+  width: 156px;
+  height: 234px;
+  flex-shrink: 0;
+  border-radius: var(--borderRadiusLarge, 8px);
+  overflow: hidden;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  background: var(--colorNeutralBackground1, #292929);
+  transition: transform 0.2s var(--curveDecelerateMid, ease), box-shadow 0.2s var(--curveDecelerateMid, ease);
+}
+
+.steam-cover-capsule:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.steam-poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.steam-cover-edit-badge {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: all 0.18s ease;
+}
+
+.steam-cover-capsule:hover .steam-cover-edit-badge {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.steam-cover-edit-badge:hover {
+  background: var(--colorBrandBackground, #0f6cbd);
+  border-color: var(--colorBrandBackgroundHover, #115ea3);
+}
+
+/* Right: Logo, Metadata & Actions */
+.steam-header-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.steam-game-logo {
+  height: 52px;
+  max-width: 340px;
+  object-fit: contain;
+  object-position: left bottom;
+  margin-bottom: 2px;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.7));
+}
+
+.steam-game-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.4px;
+  line-height: 1.15;
+  margin: 0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.steam-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--colorNeutralForeground3, #adadad);
+}
+
+.steam-badge-arch {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #479ef5;
+  border-radius: 4px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Action Bar inside Steam Desktop Header */
+.steam-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+/* Detail View Primary Play Button (Solid, Tactile, Zero Neon Halo) */
+.steam-btn-play {
+  background: #2b8a3e;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom-color: rgba(0, 0, 0, 0.32);
+  border-radius: 6px;
+  padding: 10px 24px;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.steam-btn-play:hover {
+  background: #339a48;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.steam-btn-play:active {
+  background: #237433;
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.steam-btn-play.running {
+  background: #c42b31;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.steam-btn-play.running:hover {
+  background: #d4353b;
+}
+
+.steam-btn-play.running:active {
+  background: #a82227;
+  transform: translateY(1px);
+}
+
+/* Directory Scanned Games Preview List */
+.win11-dir-games-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(0, 0, 0, 0.22);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.dir-game-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--borderRadiusMedium, 4px);
+  padding: 6px 10px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.dir-game-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.dir-game-thumb {
+  width: 32px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+}
+
+.dir-game-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dir-game-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--colorNeutralForeground1, #ffffff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dir-game-meta {
+  font-size: 10.5px;
+  color: var(--colorNeutralForeground3, #adadad);
+  margin-top: 1px;
+}
+
+.win11-detail-hero {
+  position: relative;
+  width: 100%;
+  height: 320px;
+  background-size: cover;
+  background-position: center top;
+  display: flex;
+  align-items: flex-end;
+  z-index: 1;
+}
+
+.win11-detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--win11-bg-base) 0%, rgba(11, 18, 32, 0.82) 50%, rgba(11, 18, 32, 0.2) 100%);
+}
+
+.win11-detail-hero-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 24px 32px 16px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.win11-detail-game-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.win11-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.win11-tag-badge {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--win11-text-secondary);
+  border: 1px solid var(--win11-stroke);
+  border-radius: var(--win11-radius-small);
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.win11-detail-action-bar {
+  background: rgba(20, 31, 51, 0.85);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border-top: 1px solid var(--win11-stroke);
+  border-bottom: 1px solid var(--win11-stroke);
+  padding: 14px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+}
+
+.win11-action-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.win11-action-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.win11-play-btn {
+  background: #f4f5f7;
+  color: #111318;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-bottom-color: rgba(0, 0, 0, 0.22);
+  border-radius: 6px;
+  padding: 9px 22px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+  transition: background-color 0.12s ease, transform 0.08s ease;
+}
+
+.win11-play-btn:hover {
+  background: #ffffff;
+}
+
+.win11-play-btn:active {
+  background: #e2e5ea;
+  transform: translateY(1px);
+}
+
+.win11-play-btn.running {
+  background: #c42b31;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+.win11-play-btn.running:hover {
+  background: #d4353b;
+}
+
+.win11-play-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.win11-stat-label {
+  font-size: 10.5px;
+  color: var(--win11-text-tertiary);
+  font-weight: 500;
+}
+
+.win11-stat-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   RecompLauncher & Collapse Style Tabs & Screenshot Gallery
+   -------------------------------------------------------------------------- */
+.win11-tab-bar {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--win11-stroke);
+  padding: 0 32px;
+  background: rgba(13, 22, 38, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  position: relative;
+  z-index: 5;
+}
+
+.win11-tab-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--win11-text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 11px 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: color 0.15s var(--ease-fluent), background 0.15s var(--ease-fluent), border-color 0.15s var(--ease-fluent);
+}
+
+.win11-tab-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.win11-tab-btn.active {
+  color: var(--win11-accent);
+  border-bottom-color: var(--win11-accent);
+}
+
+.win11-tab-pane {
+  display: none;
+  padding: 24px 32px;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+  position: relative;
+  z-index: 2;
+  animation: fadeIn 0.2s var(--ease-fluent);
+}
+
+.win11-tab-pane.active {
+  display: grid;
+  animation: win11TabFade 0.16s var(--ease-fluent);
+}
+
+@keyframes win11TabFade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.win11-tab-pane.fullwidth {
+  grid-template-columns: 1fr;
+}
+
+/* Screenshot Preview & Strip (Collapse Launcher Style) */
+.win11-screenshot-preview {
+  width: 100%;
+  max-height: 380px;
+  border-radius: var(--win11-radius-card);
+  border: 1px solid var(--win11-border);
+  object-fit: cover;
+  background: #111;
+  transition: opacity 0.2s var(--ease-fluent);
+}
+
+.win11-screenshot-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 8px 0 4px 0;
+}
+
+.win11-screenshot-thumb {
+  width: 130px;
+  height: 74px;
+  object-fit: cover;
+  border-radius: var(--win11-radius-small);
+  border: 1px solid var(--win11-border);
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.72;
+  transition: opacity 0.15s var(--ease-fluent), transform 0.15s var(--ease-fluent), border-color 0.15s var(--ease-fluent);
+}
+
+.win11-screenshot-thumb:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+  border-color: var(--win11-border-hover);
+}
+
+.win11-screenshot-thumb.active {
+  opacity: 1;
+  border-color: var(--win11-accent);
+  box-shadow: 0 0 0 1px var(--win11-accent);
+}
+
+/* REA Prompts Binary & Crack Integrity Badges */
+.rea-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--win11-radius-small);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.3px;
+}
+
+.rea-badge.goldberg {
+  background: rgba(96, 205, 255, 0.15);
+  color: #60cdff;
+  border: 1px solid rgba(96, 205, 255, 0.32);
+}
+
+.rea-badge.codex {
+  background: rgba(255, 185, 0, 0.15);
+  color: #ffb900;
+  border: 1px solid rgba(255, 185, 0, 0.32);
+}
+
+.rea-badge.flt {
+  background: rgba(180, 0, 158, 0.15);
+  color: #d670f0;
+  border: 1px solid rgba(180, 0, 158, 0.32);
+}
+
+.rea-badge.steam {
+  background: rgba(0, 120, 212, 0.15);
+  color: #55b3ff;
+  border: 1px solid rgba(0, 120, 212, 0.32);
+}
+
+.rea-badge.drmfree {
+  background: rgba(108, 203, 95, 0.15);
+  color: #6ccb5f;
+  border: 1px solid rgba(108, 203, 95, 0.32);
+}
+
+.rea-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.rea-check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--win11-text-secondary);
+}
+
+.rea-check-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--win11-status-green);
+  flex-shrink: 0;
+}
+
+/* Save Snapshots Table (RecompLauncher) */
+.snapshot-table-container {
+  overflow-x: auto;
+  max-height: 240px;
+  border: 1px solid var(--win11-border);
+  border-radius: var(--win11-radius-control);
+}
+
+.snapshot-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.snapshot-table th {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--win11-text-tertiary);
+  font-weight: 600;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--win11-stroke);
+}
+
+.snapshot-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  color: var(--win11-text-secondary);
+}
+
+.snapshot-table tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.win11-detail-content {
+  padding: 24px 32px;
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 20px;
+  position: relative;
+  z-index: 2;
+}
+
+.win11-panel-card {
+  background: var(--win11-surface);
+  border: 1px solid var(--win11-border);
+  border-radius: var(--win11-radius-card);
+  padding: 18px 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.win11-panel-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+  border-bottom: 1px solid var(--win11-stroke);
+  padding-bottom: 8px;
+}
+
+.win11-game-description {
+  font-size: 12.5px;
+  color: var(--win11-text-secondary);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.win11-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+}
+
+.win11-info-label {
+  color: var(--win11-text-tertiary);
+  font-weight: 500;
+}
+
+.win11-info-val {
+  color: var(--win11-text-primary);
+  font-weight: 600;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 Fluent Buttons & Interactive Affordances
+   -------------------------------------------------------------------------- */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+.win11-card:focus-visible,
+.win11-nav-item:focus-visible {
+  outline: 2px solid var(--win11-accent);
+  outline-offset: 2px;
+}
+
+button:disabled,
+.win11-btn-primary:disabled,
+.win11-btn-standard:disabled,
+.win11-btn-danger:disabled,
+.win11-play-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.win11-btn-primary {
+  background: var(--colorBrandBackground);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom-color: rgba(0, 0, 0, 0.32);
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.win11-btn-primary:hover {
+  background: #1577cc;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.win11-btn-primary:active {
+  background: var(--colorBrandBackgroundPressed);
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.win11-btn-standard {
+  background: #23262e;
+  color: var(--win11-text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom-color: rgba(0, 0, 0, 0.32);
+  border-radius: 6px;
+  padding: 6px 13px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+}
+
+.win11-btn-standard:hover {
+  background: #2c303a;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.win11-btn-standard:active {
+  background: #1d2027;
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.win11-btn-danger {
+  background: #c42b31;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom-color: rgba(0, 0, 0, 0.32);
+  border-radius: 6px;
+  padding: 6px 13px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.win11-btn-danger:hover {
+  background: #d4353b;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.win11-btn-danger:active {
+  background: #a82227;
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+/* Fluent WinUI 3 Context Menu */
+.win11-context-menu {
+  position: fixed;
+  z-index: var(--z-toast);
+  background: rgba(14, 23, 38, 0.96);
+  backdrop-filter: blur(36px);
+  -webkit-backdrop-filter: blur(36px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 6px;
+  min-width: 215px;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.8), 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  animation: win11Pop 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+.win11-context-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--win11-text-primary);
+  cursor: pointer;
+  transition: background 0.1s var(--ease-fluent), color 0.1s var(--ease-fluent);
+}
+
+.win11-context-item:hover {
+  background: rgba(52, 242, 232, 0.12);
+  color: var(--win11-accent);
+}
+
+.win11-context-item.danger:hover {
+  background: rgba(209, 52, 56, 0.16);
+  color: #ff99a4;
+}
+
+.win11-context-icon {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.win11-context-divider {
+  height: 1px;
+  background: var(--win11-stroke);
+  margin: 4px 6px;
+}
+
+/* --------------------------------------------------------------------------
+   Windows 11 ContentDialog (Modal)
+   -------------------------------------------------------------------------- */
+.win11-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: win11Fade 0.15s var(--ease-fluent);
+}
+
+@keyframes win11Fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes win11Pop {
+  from { opacity: 0; transform: scale(0.96) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.win11-dialog {
+  background: rgba(15, 22, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  width: 540px;
+  max-width: 92vw;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: win11Pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.win11-dialog-confirm {
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.68), 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  border-radius: 12px !important;
+}
+
+.win11-dialog-header {
+  padding: 16px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.win11-dialog-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.win11-dialog-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.win11-dialog-footer {
+  padding: 14px 22px;
+  background: rgba(0, 0, 0, 0.24);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.win11-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.win11-form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--win11-text-secondary);
+}
+
+.win11-form-input, .win11-form-select {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--win11-radius-control);
+  padding: 9px 12px;
+  color: var(--win11-text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: background 0.15s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.win11-form-input:focus, .win11-form-select:focus {
+  background: rgba(8, 14, 24, 0.7);
+  border-color: var(--win11-accent);
+  box-shadow: 0 0 0 2px rgba(71, 158, 245, 0.25), inset 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.win11-form-select option {
+  background: #0f1829;
+  color: #fff;
+}
+
+/* Shortcuts Cheatsheet Table */
+.win11-shortcut-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.win11-shortcut-table tr {
+  border-bottom: 1px solid var(--win11-stroke);
+}
+
+.win11-shortcut-table td {
+  padding: 8px 6px;
+  color: var(--win11-text-primary);
+}
+
+.win11-shortcut-table td:first-child {
+  white-space: nowrap;
+  width: 42%;
+}
+
+.win11-shortcut-table tr:last-child {
+  border-bottom: none;
+}
+
+.shortcut-kbd {
+  display: inline-block;
+  padding: 2.5px 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--win11-radius-small);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--win11-accent);
+}
+
+/* Universal Fluent Focus Rings */
+.win11-card:focus-visible,
+.win11-btn-standard:focus-visible,
+.win11-btn-primary:focus-visible,
+.win11-pivot-button:focus-visible,
+.win11-icon-btn:focus-visible,
+.win11-nav-item:focus-visible,
+.win11-caption-btn:focus-visible,
+.wox-item:focus-visible,
+.win11-search-input:focus-visible,
+.win11-select-compact:focus-visible,
+.win11-form-select:focus-visible {
+  outline: 2px solid var(--win11-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* Responsive CommandBar for Split / Narrow Screens */
+@media (max-width: 1040px) {
+  .win11-command-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 10px 18px;
+  }
+
+  .command-bar-left {
+    overflow-x: auto;
+    padding-bottom: 2px;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+
+  .command-bar-left::-webkit-scrollbar {
+    display: none;
+  }
+
+  .command-bar-right {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
+
+/* Theme Accent Personalization */
+body.theme-blue {
+  --win11-accent: #1b8cfc;
+  --win11-accent-primary: #1b8cfc;
+  --win11-accent-hover: #4ba3fd;
+  --win11-accent-cyan: #1b8cfc;
+  --win11-accent-cyan-hover: #4ba3fd;
+}
+
+body.theme-green {
+  --win11-accent: #107c41;
+  --win11-accent-primary: #107c41;
+  --win11-accent-hover: #199e54;
+  --win11-accent-cyan: #107c41;
+  --win11-accent-cyan-hover: #199e54;
+}
+
+body.theme-amber {
+  --win11-accent: #f5a623;
+  --win11-accent-primary: #f5a623;
+  --win11-accent-hover: #f7b955;
+  --win11-accent-cyan: #f5a623;
+  --win11-accent-cyan-hover: #f7b955;
+}
+

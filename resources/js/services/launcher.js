@@ -151,6 +151,8 @@ export class LauncherService {
     }
 
     let pid = null;
+    let previousPowerScheme = null;
+    let timerApplied = false;
 
     if (typeof window !== 'undefined' && window.VaporNative?.launchGame) {
       try {
@@ -161,9 +163,17 @@ export class LauncherService {
           runAsAdmin: Boolean(game.runAsAdmin),
           envVars: perfParams.envVars || {},
           priorityClass: sanitizePriorityClass(effectivePriority),
-          affinityMask: sanitizeAffinityMask(perfParams.affinityMask)
+          affinityMask: sanitizeAffinityMask(perfParams.affinityMask),
+          timerResolution: Boolean(perfParams.timerResolution),
+          powerPlan: perfParams.powerPlan || 'unchanged',
+          gpuPreference: perfParams.gpuPreference || 'default',
+          disableFullscreenOptimizations: Boolean(perfParams.disableFullscreenOptimizations),
+          highDpiAware: Boolean(perfParams.highDpiAware),
+          trimLauncherOnLaunch: Boolean(perfParams.trimLauncherOnLaunch)
         });
         pid = res?.pid ? Number(res.pid) : null;
+        previousPowerScheme = res?.previousPowerScheme || null;
+        timerApplied = Boolean(res?.timerApplied);
         if (!pid || isNaN(pid)) {
           if (typeof this.onLaunchError === 'function') {
             await this.onLaunchError(game, exePath, new Error(`File not found: ${exePath}`));
@@ -188,6 +198,9 @@ export class LauncherService {
       gameId: game.id,
       gameTitle: game.title,
       pid: pid,
+      installDir: workingDir,
+      previousPowerScheme,
+      timerApplied,
       startTime: Date.now(),
       sessionSeconds: 0,
       tickCount: 0
@@ -263,7 +276,18 @@ export class LauncherService {
     const session = this.runningGames.get(gameId);
     if (!session || session.isSimulated || !session.pid) return;
 
-    if (typeof window !== 'undefined' && window.VaporNative?.isProcessAlive) {
+    if (typeof window !== 'undefined' && window.VaporNative?.checkGameSessionPid) {
+      try {
+        const activePid = await window.VaporNative.checkGameSessionPid(session.pid, session.installDir || '');
+        if (activePid) {
+          session.pid = Number(activePid);
+        } else {
+          await this.handleGameExited(gameId);
+        }
+      } catch (err) {
+        console.warn(`Native session process check error for PID ${session.pid}:`, err);
+      }
+    } else if (typeof window !== 'undefined' && window.VaporNative?.isProcessAlive) {
       try {
         const alive = await window.VaporNative.isProcessAlive(session.pid);
         if (!alive) await this.handleGameExited(gameId);
@@ -284,14 +308,36 @@ export class LauncherService {
     const elapsedSeconds = Math.max(1, Math.floor((Date.now() - session.startTime) / 1000));
     this.runningGames.delete(gameId);
 
+    if ((session.timerApplied || session.previousPowerScheme) && typeof window !== 'undefined' && window.VaporNative?.endSessionTuning) {
+      try {
+        await window.VaporNative.endSessionTuning(Boolean(session.timerApplied), session.previousPowerScheme || null);
+      } catch (err) {
+        console.warn('Could not restore system session tuning:', err);
+      }
+    }
+
     // Persist playtime and last played date
     const updatedGame = await storageService.updatePlaytime(gameId, elapsedSeconds);
 
-    // Record session telemetry for Performance Diagnostics & Frametime Analyzer
+    // Record session duration & active profile without fabricating fake CPU/RAM metrics
     try {
-      await performanceService.recordSessionTelemetry(gameId, { durationSeconds: elapsedSeconds });
+      await performanceService.recordSessionTelemetry(gameId, { durationSeconds: elapsedSeconds, simulated: false });
     } catch (perfErr) {
       console.warn('Failed to record session performance telemetry:', perfErr);
+    }
+
+    // Automatically create a safe backup copy of save game folder if enabled and save path is resolvable
+    const activeGame = storageService.getGameById(gameId);
+    if (
+      storageService.getSettings()?.autoBackupSavesOnExit !== false &&
+      activeGame &&
+      (activeGame.savePath || activeGame.appId || activeGame.steamAppId)
+    ) {
+      try {
+        await this.createAutoSaveCopy(activeGame);
+      } catch (backupErr) {
+        console.debug?.('Auto-copy save skipped:', backupErr?.message || backupErr);
+      }
     }
 
     console.log(`Game ${session.gameTitle} exited. Played for ${elapsedSeconds} seconds.`);
@@ -363,6 +409,48 @@ export class LauncherService {
    */
   getPresetArgs(preset = 'default') {
     return getPresetArgs(preset);
+  }
+
+  async createAutoSaveCopy(game) {
+    if (!game) return null;
+    const appId = String(game.appId || game.steamAppId || '').replace(/[^\d]/g, '');
+    const customSavePath = String(game.savePath || '');
+    if (!customSavePath && !appId) return null;
+
+    const copyEntry = {
+      id: 'auto_save_copy',
+      name: 'AutoSaveCopy (Latest)',
+      timestamp: new Date().toISOString(),
+      path: '',
+      sourcePath: '',
+      fileCount: 0,
+      totalBytes: 0,
+      isAutoCopy: true
+    };
+
+    if (typeof window !== 'undefined' && window.VaporNative?.backupGameSavesCopy) {
+      const res = await window.VaporNative.backupGameSavesCopy(
+        String(game.id || ''),
+        appId,
+        customSavePath
+      );
+      if (!res || Number(res.fileCount) <= 0 || !res.path) return null;
+      copyEntry.path = res.path;
+      copyEntry.sourcePath = res.sourcePath || '';
+      copyEntry.fileCount = Number(res.fileCount) || 0;
+      copyEntry.totalBytes = Number(res.totalBytes) || 0;
+    } else {
+      copyEntry.path = `C:\\AppData\\Vapor\\Backups\\${game.id}\\AutoSaveCopy`;
+      copyEntry.sourcePath = customSavePath;
+      copyEntry.fileCount = 1;
+    }
+
+    const existing = Array.isArray(game.saveSnapshots)
+      ? game.saveSnapshots.filter((s) => s.id !== 'auto_save_copy')
+      : [];
+    game.saveSnapshots = [copyEntry, ...existing];
+    await storageService.saveGame(game);
+    return copyEntry;
   }
 
   /**

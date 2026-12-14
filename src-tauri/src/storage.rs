@@ -1,5 +1,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+
+static STORAGE_WRITE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static TMP_NONCE: AtomicU64 = AtomicU64::new(1);
+
+fn acquire_write_guard() -> std::sync::MutexGuard<'static, ()> {
+    let lock = STORAGE_WRITE_LOCK.get_or_init(|| Mutex::new(()));
+    lock.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// Sanitize a storage key to prevent path traversal or invalid Windows filenames.
 pub fn sanitize_key(key: &str) -> Result<String, String> {
@@ -133,15 +143,28 @@ fn find_legacy_neustorage(safe_key: &str) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
-/// Read key from a given storage root (with optional legacy migration).
+/// Read key from a given storage root (with optional legacy migration & `.bak` crash recovery).
 pub fn read_key_from(root: &Path, key: &str, allow_legacy_import: bool) -> Result<Option<String>, String> {
     let safe_key = sanitize_key(key)?;
     let target = root.join(format!("{safe_key}.json"));
+    let bak = root.join(format!("{safe_key}.json.bak"));
 
-    if target.is_file() {
-        return fs::read_to_string(&target)
-            .map(Some)
-            .map_err(|e| format!("Failed reading storage key {safe_key}: {e}"));
+    {
+        let _guard = acquire_write_guard();
+        if target.is_file() {
+            return fs::read_to_string(&target)
+                .map(Some)
+                .map_err(|e| format!("Failed reading storage key {safe_key}: {e}"));
+        }
+
+        if bak.is_file() {
+            if let Ok(content) = fs::read_to_string(&bak) {
+                if !content.trim().is_empty() {
+                    let _ = fs::rename(&bak, &target);
+                    return Ok(Some(content));
+                }
+            }
+        }
     }
 
     if allow_legacy_import {
@@ -158,19 +181,41 @@ pub fn read_key_from(root: &Path, key: &str, allow_legacy_import: bool) -> Resul
     Ok(None)
 }
 
-/// Atomically write value to `<root>/<safe_key>.json` via temp file + rename.
+/// Serialized, crash-safe write to `<root>/<safe_key>.json` via unique temp file + `.bak` rollback.
 pub fn write_key_to(root: &Path, key: &str, value: &str) -> Result<(), String> {
     let safe_key = sanitize_key(key)?;
+    let _guard = acquire_write_guard();
     fs::create_dir_all(root).map_err(|e| format!("Failed creating storage dir: {e}"))?;
 
     let target = root.join(format!("{safe_key}.json"));
-    let tmp = root.join(format!("{safe_key}.json.tmp"));
+    let bak = root.join(format!("{safe_key}.json.bak"));
+    let nonce = TMP_NONCE.fetch_add(1, Ordering::Relaxed);
+    let tmp = root.join(format!("{safe_key}.{}.{nonce}.tmp", std::process::id()));
 
     fs::write(&tmp, value.as_bytes()).map_err(|e| format!("Failed writing temp file: {e}"))?;
-    if target.exists() {
-        let _ = fs::remove_file(&target);
+
+    let had_existing = target.exists();
+    if had_existing {
+        if bak.exists() {
+            let _ = fs::remove_file(&bak);
+        }
+        if let Err(e) = fs::rename(&target, &bak) {
+            let _ = fs::remove_file(&tmp);
+            return Err(format!("Failed rotating storage backup: {e}"));
+        }
     }
-    fs::rename(&tmp, &target).map_err(|e| format!("Failed committing storage file: {e}"))?;
+
+    if let Err(e) = fs::rename(&tmp, &target) {
+        if had_existing && bak.exists() {
+            let _ = fs::rename(&bak, &target);
+        }
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("Failed committing storage file: {e}"));
+    }
+
+    if bak.exists() {
+        let _ = fs::remove_file(&bak);
+    }
     Ok(())
 }
 
@@ -206,6 +251,28 @@ mod tests {
         write_key_to(&dir, "vapor_games", r#"[{"id":"1","title":"Test"}]"#).unwrap();
         let loaded = read_key_from(&dir, "vapor_games", false).unwrap();
         assert_eq!(loaded.as_deref(), Some(r#"[{"id":"1","title":"Test"}]"#));
+
+        // Overwrite cleanly and verify no stale .bak remains
+        write_key_to(&dir, "vapor_games", r#"[{"id":"2","title":"Updated"}]"#).unwrap();
+        assert!(!dir.join("vapor_games.json.bak").exists());
+        assert_eq!(
+            read_key_from(&dir, "vapor_games", false).unwrap().as_deref(),
+            Some(r#"[{"id":"2","title":"Updated"}]"#)
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn recovers_from_backup_when_main_file_missing() {
+        let dir = std::env::temp_dir().join(format!("vapor_test_bak_recovery_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("vapor_settings.json.bak"), r#"{"themeMode":"dark"}"#).unwrap();
+
+        let recovered = read_key_from(&dir, "vapor_settings", false).unwrap();
+        assert_eq!(recovered.as_deref(), Some(r#"{"themeMode":"dark"}"#));
+        assert!(dir.join("vapor_settings.json").is_file());
 
         let _ = fs::remove_dir_all(&dir);
     }

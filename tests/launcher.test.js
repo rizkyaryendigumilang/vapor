@@ -108,6 +108,50 @@ describe('LauncherService Game Execution & Playtime', () => {
       globalThis.window = prevWindow;
     }
   });
+
+  it('should switch tracked PID to child Shipping process via checkGameSessionPid and auto-copy saves on exit', async () => {
+    const saveGame = await storageService.saveGame({
+      title: 'Unreal AutoSave Game',
+      folderPath: 'D:\\Games\\UEGame',
+      executablePath: 'D:\\Games\\UEGame\\Stub.exe',
+      savePath: 'D:\\Saves\\UEGame'
+    });
+    const backupCalls = [];
+    const prevWindow = globalThis.window;
+    globalThis.window = {
+      VaporNative: {
+        launchGame: async () => ({ pid: 1001, previousPowerScheme: null, timerApplied: false }),
+        checkGameSessionPid: async () => 5555,
+        backupGameSavesCopy: async (gameId, appId, customSavePath) => {
+          backupCalls.push({ gameId, appId, customSavePath });
+          return {
+            path: `C:\\AppData\\Vapor\\Backups\\${gameId}\\AutoSaveCopy`,
+            sourcePath: customSavePath,
+            fileCount: 2,
+            totalBytes: 2048
+          };
+        },
+        killProcess: async () => {},
+        endSessionTuning: async () => {}
+      }
+    };
+    try {
+      const session = await launcher.launchGame(saveGame);
+      assert.equal(session.pid, 1001);
+      await launcher.checkProcess(saveGame.id);
+      assert.equal(launcher.getRunningGame(saveGame.id).pid, 5555, 'should update tracked PID to active child process');
+
+      await launcher.handleGameExited(saveGame.id);
+      assert.equal(backupCalls.length, 1);
+      assert.equal(backupCalls[0].customSavePath, 'D:\\Saves\\UEGame');
+
+      const reloaded = storageService.getGameById(saveGame.id);
+      assert.equal(reloaded.saveSnapshots[0].id, 'auto_save_copy');
+      assert.equal(reloaded.saveSnapshots[0].isAutoCopy, true);
+    } finally {
+      globalThis.window = prevWindow;
+    }
+  });
 });
 
 describe('RecompLauncher Presets', () => {

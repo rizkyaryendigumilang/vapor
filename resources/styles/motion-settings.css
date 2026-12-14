@@ -1,0 +1,767 @@
+/* ==========================================================================
+   Windows 11 / Microsoft Store Fluent Motion System
+   ========================================================================== */
+
+/* Windows Store Entrance Navigation Transition (EntranceNavigationTransitionInfo) */
+@keyframes win11StoreEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Windows Store Drill-In Navigation Transition (DrillInNavigationTransitionInfo) */
+@keyframes win11DrillIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.985) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Windows Store Staggered Card Entrance */
+@keyframes win11CardEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* View Containers Entrance */
+.win11-shelf,
+.win11-page-container,
+.win11-view-enter {
+  animation: win11StoreEntrance 240ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  will-change: transform, opacity;
+}
+
+.win11-detail-view {
+  animation: win11DrillIn 260ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  will-change: transform, opacity;
+}
+
+/* Game Cards Staggered Reveal */
+.game-grid-win11 .win11-card:not(.skeleton) {
+  animation: win11CardEntrance 260ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  animation-delay: calc(var(--card-idx, 0) * 16ms);
+  will-change: transform, opacity;
+}
+
+/* Instant render on active search to prevent keystroke delay */
+.win11-shelf.is-searching,
+.win11-shelf.is-searching .win11-card {
+  animation: none !important;
+}
+
+/* Directory & Stats Cards Staggered Reveal */
+.win11-dir-card {
+  animation: win11StoreEntrance 250ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  animation-delay: calc(var(--item-idx, 0) * 20ms);
+  will-change: transform, opacity;
+}
+
+.win11-stat-card {
+  animation: win11StoreEntrance 250ms cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
+  animation-delay: calc(var(--item-idx, 0) * 25ms);
+  will-change: transform, opacity;
+}
+
+/* Back to Library Button Hover Polish */
+#btn-detail-back {
+  transition: background 0.15s var(--ease-fluent), transform 0.1s var(--ease-spring), border-color 0.15s ease;
+}
+
+#btn-detail-back:hover {
+  transform: translateX(-3px);
+}
+
+#btn-detail-back:active {
+  transform: scale(0.96) translateX(-3px);
+}
+
+/* Accessibility: Windows 11 Reduced Motion Override */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Steam-like Settings Dialog Architecture & DS4Windows / Macro UI
+   ========================================================================== */
+
+.steam-settings-dialog {
+  width: 920px !important;
+  max-width: 95vw !important;
+  height: 640px !important;
+  max-height: 88vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.steam-settings-header {
+  padding: 14px 22px;
+  background: rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid var(--win11-subtle-stroke);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.steam-settings-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.steam-settings-sidebar {
+  width: 230px;
+  min-width: 230px;
+  background: rgba(0, 0, 0, 0.28);
+  border-right: 1px solid var(--win11-subtle-stroke);
+  padding: 12px 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.steam-settings-sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.steam-settings-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.steam-settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--win11-text-secondary);
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  background: transparent;
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  text-align: left;
+  width: 100%;
+  transition: all 0.14s var(--ease-fluent);
+  user-select: none;
+}
+
+.steam-settings-nav-item svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.steam-settings-nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.steam-settings-nav-item:hover svg {
+  opacity: 1;
+}
+
+.steam-settings-nav-item.active {
+  background: rgba(52, 242, 232, 0.12);
+  color: #fff;
+  font-weight: 650;
+  border-left-color: var(--win11-accent);
+}
+
+.steam-settings-nav-item.active svg {
+  color: var(--win11-accent);
+  opacity: 1;
+}
+
+.steam-settings-content {
+  flex: 1;
+  padding: 24px 28px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: win11StoreEntrance 0.22s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+.steam-settings-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.steam-settings-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+.steam-section-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--win11-text-primary);
+  margin: 0 0 4px 0;
+}
+
+.steam-section-desc {
+  font-size: 12.5px;
+  color: var(--win11-text-secondary);
+  line-height: 1.45;
+  margin: 0 0 14px 0;
+}
+
+.steam-card {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--win11-subtle-stroke);
+  border-radius: var(--win11-radius-control);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* DS4Windows Controller Box & Badges */
+.ds4-device-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--win11-subtle-stroke);
+  border-radius: 8px;
+  padding: 14px 18px;
+  margin-bottom: 10px;
+}
+
+.ds4-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(16, 124, 65, 0.2);
+  color: #6ccb5f;
+  border: 1px solid rgba(16, 124, 65, 0.4);
+}
+
+.ds4-status-pill.bluetooth {
+  background: rgba(0, 120, 212, 0.2);
+  color: #60cdff;
+  border-color: rgba(0, 120, 212, 0.4);
+}
+
+.ds4-color-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-spring);
+}
+
+.ds4-color-swatch:hover {
+  transform: scale(1.15);
+}
+
+/* Macro Mapping Table */
+.macro-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.macro-table th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--win11-text-tertiary);
+  border-bottom: 1px solid var(--win11-subtle-stroke);
+}
+
+.macro-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--win11-text-primary);
+}
+
+.macro-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: 'Consolas', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--win11-accent);
+}
+
+/* Light Mode Overrides for Steam Settings */
+body.mode-light .steam-settings-header {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+body.mode-light .steam-settings-sidebar {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+body.mode-light .steam-card {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+body.mode-light .ds4-device-box {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+body.mode-light .macro-table td {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+
+
+
+/* ==========================================================================
+   Taste-Skill & Redesign-Skill Hardening Layer
+   - Systemic typography balance, tabular numerals, GPU-composited charts
+   - Fixed micro-grain tactile texture (zero scroll repaint)
+   - Liquid Glass 1px inner refraction & semantic button navigation
+   ========================================================================== */
+
+.skip-link {
+  position: fixed;
+  top: -64px;
+  left: 16px;
+  z-index: var(--z-toast);
+  padding: 8px 14px;
+  background: var(--colorBrandBackground);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 6px;
+  text-decoration: none;
+  transition: transform 0.2s var(--ease-fluent);
+}
+
+.skip-link:focus {
+  transform: translateY(76px);
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.app-grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-base);
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+}
+
+body.mode-light .app-grain-overlay {
+  opacity: 0.022;
+  background-image: radial-gradient(rgba(20, 22, 27, 0.45) 0.5px, transparent 0.5px);
+}
+
+/* Tabular numerals & balanced display headlines */
+.tabular-num,
+.win11-stat-card-number,
+.barchart-col-count,
+.activity-hours-cell,
+.activity-progress-pct,
+.activity-rank-hours-val,
+.activity-rank-hours-sub,
+#lastwave-timer {
+  font-variant-numeric: tabular-nums;
+}
+
+.win11-page-title,
+.win11-hero-title,
+.steam-game-title {
+  text-wrap: balance;
+}
+
+.win11-page-subtitle,
+.steam-about-text {
+  max-width: 65ch;
+  line-height: 1.55;
+}
+
+/* Semantic <button> navigation items */
+.win11-nav-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+button.win11-nav-item {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+}
+
+/* Utility & Icon Primitives (replaces inline styles) */
+.is-hidden {
+  display: none;
+}
+
+.text-right {
+  text-align: right;
+}
+
+.main-content-host {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.icon-16 {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.icon-12 {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.icon-8-stroke {
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.icon-10-min {
+  width: 10px;
+  height: 1px;
+  fill: currentColor;
+}
+
+.icon-10-stroke {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+}
+
+.win11-mt-10 {
+  margin-top: 10px;
+}
+
+.win11-text-danger {
+  color: var(--colorStatusDangerForeground1);
+}
+
+.win11-list-cover {
+  width: 40px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: var(--win11-radius-small);
+  border: 1px solid var(--win11-stroke);
+}
+
+.wox-tag-accent {
+  color: var(--win11-accent);
+}
+
+/* Directories View Helpers */
+.win11-preset-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.win11-btn-preset-steam {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  border-color: rgba(71, 158, 245, 0.32);
+}
+
+.win11-btn-preset-steam .win11-btn-icon {
+  fill: var(--colorBrandForeground1);
+}
+
+.win11-btn-preset-accent {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  border-color: rgba(52, 242, 232, 0.3);
+}
+
+.win11-btn-preset-accent .win11-btn-icon {
+  fill: var(--win11-accent);
+}
+
+/* Activity View Calibrated Single-Accent GPU Charts & Helpers */
+.win11-stats-grid-auto {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.win11-stat-title-truncate {
+  font-size: 18px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.win11-stat-denom {
+  font-size: 14px;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-spotlight-played {
+  flex: 1.1;
+}
+
+.activity-spotlight-catalog {
+  flex: 1.9;
+}
+
+.activity-label-accent {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--win11-accent);
+}
+
+.activity-label-muted {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-status-ok {
+  color: var(--colorStatusSuccessForeground1);
+}
+
+.activity-empty-hint {
+  color: var(--win11-text-tertiary);
+  font-size: 12.5px;
+  padding: 20px 0;
+}
+
+.activity-empty-hint.center {
+  text-align: center;
+}
+
+.activity-empty-cell {
+  text-align: center;
+  padding: 36px;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-toolbar-icon {
+  width: 18px;
+  height: 18px;
+  fill: var(--win11-accent);
+}
+
+.activity-btn-svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+}
+
+.action-play-svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+
+.activity-title-dev {
+  font-size: 10.5px;
+  color: var(--win11-text-tertiary);
+}
+
+.activity-grid-pad {
+  padding: 16px;
+}
+
+/* GPU-Composited Bar & Progress Fills (zero height/width animation) */
+.barchart-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom center;
+  transform: scaleY(var(--bar-scale, 0));
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.barchart-fill.primary {
+  background: linear-gradient(180deg, var(--colorBrandForeground1) 0%, var(--colorBrandBackground) 100%);
+}
+
+.barchart-fill.green {
+  background: linear-gradient(180deg, #54b054 0%, #2d7d46 100%);
+}
+
+.barchart-fill.neutral {
+  background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
+}
+
+.barchart-metric-accent.primary {
+  color: var(--colorBrandForeground1);
+}
+
+.barchart-metric-accent.neutral {
+  color: var(--colorNeutralForeground2);
+}
+
+.activity-progress-bar-fill,
+.activity-rank-bar-fill {
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--progress-scale, 0));
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.eco-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.eco-dot.eco-steam { background: var(--colorBrandForeground1); }
+.eco-dot.eco-recomp { background: #38bdf8; }
+.eco-dot.eco-native { background: var(--colorStatusSuccessForeground1); }
+.eco-dot.eco-unplayed { background: var(--colorNeutralForeground3); }
+
+/* Liquid Glass Refraction Rim on Elevated Surfaces */
+.win11-dialog,
+.wox-palette,
+.lastwave-bar,
+.win11-context-menu {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 24px 60px rgba(6, 10, 18, 0.62);
+}
+
+/* Compact Card Density Switcher (S / M / L) */
+.win11-density-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.win11-density-btn {
+  background: transparent;
+  border: none;
+  color: var(--win11-text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  width: 24px;
+  height: 22px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.win11-density-btn:hover {
+  color: var(--win11-text-primary);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.win11-density-btn.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--win11-text-primary);
+}
+
+body.mode-light .win11-density-group {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.09);
+}
+
+body.mode-light .win11-density-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+body.mode-light .win11-density-btn.active {
+  background: #ffffff;
+  color: #14161b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Restrained tactile press feedback across interactive controls */
+.win11-btn-primary:active,
+.win11-btn-standard:active,
+.win11-btn-danger:active,
+.win11-nav-item:active,
+.action-play-btn:active {
+  transform: translateY(1px);
+}
+
+/* Layout Density & GPU Compositing Toggles (Settings -> Appearance & Launcher) */
+body.density-compact .game-grid-win11 {
+  gap: 10px;
+}
+
+body.density-compact .win11-nav-item {
+  height: 32px;
+  font-size: 12.5px;
+}
+
+body.density-compact .win11-command-bar {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+body.gpu-accel-off *,
+body.gpu-accel-off *::before,
+body.gpu-accel-off *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition-duration: 0.01ms !important;
+  animation: none !important;
+}
+
+body.gaming-low-gpu #app-dynamic-backdrop,
+body.gaming-low-gpu .app-grain-overlay {
+  display: none !important;
+}

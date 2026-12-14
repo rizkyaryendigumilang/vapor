@@ -19,7 +19,9 @@ import { ModalsComponent } from './components/modals.js';
 import { CommandPaletteComponent } from './components/command-palette.js';
 import { DirectoriesViewComponent } from './components/directories-view.js';
 import { ActivityViewComponent } from './components/activity-view.js';
+import { OptimizerViewComponent } from './components/optimizer-view.js';
 import { gamepadNavigator } from './utils/gamepad-nav.js';
+import { escapeHtml, safeUrl } from './utils/sanitize.js';
 
 class VaporApp {
   constructor() {
@@ -27,11 +29,7 @@ class VaporApp {
     this.selectedGame = null;
     this.currentFilter = 'all'; // 'all' | 'favorites' | 'recent'
     this.platformFilter = 'all'; // 'all' | 'steam' | 'recomp' | 'standalone'
-    try {
-      this.viewMode = (typeof localStorage !== 'undefined' && localStorage.getItem('vapor_view_mode')) || 'grid';
-    } catch {
-      this.viewMode = 'grid'; // 'grid' | 'list'
-    }
+    this.viewMode = 'grid'; // 'grid' | 'list' (synced from storage settings on init)
     this.cardSize = 'medium'; // 'small' | 'medium' | 'large'
     this.sortBy = 'title_asc'; // 'title_asc' | 'title_desc' | 'playtime_desc' | 'recent_desc' | 'release_desc'
     this.searchQuery = '';
@@ -45,6 +43,19 @@ class VaporApp {
 
   async init() {
     console.log('Initializing Vapor Launcher (Wox & LastWave Systems)...');
+    if (typeof document !== 'undefined' && !this._imgErrorDelegated) {
+      this._imgErrorDelegated = true;
+      document.addEventListener('error', (e) => {
+        const img = e?.target;
+        if (!img || img.tagName !== 'IMG') return;
+        const fallback = img.dataset?.fallback;
+        if (fallback === 'hide') {
+          img.style.display = 'none';
+        } else if (fallback && img.getAttribute('src') !== fallback) {
+          img.src = fallback;
+        }
+      }, true);
+    }
 
     // Initialize Neutralino native engine if running under active Neutralino runtime
     if (typeof window !== 'undefined' && typeof window.Neutralino !== 'undefined' && Boolean(window.NL_PORT) && Boolean(window.NL_TOKEN)) {
@@ -76,6 +87,10 @@ class VaporApp {
     };
     const resolvedSort = sortMap[settings.sortOrder] || settings.sortOrder || 'title_asc';
     this.sortBy = resolvedSort;
+    this.viewMode = settings.preferredView === 'list' ? 'list' : 'grid';
+    storageService.onStorageError = (msg) => {
+      this.modals?.showToast?.('Storage Warning', msg);
+    };
     i18n.init(settings.language || 'en');
     themeService.init(settings);
     this.updateThemeNavUi(themeService.currentMode);
@@ -137,8 +152,12 @@ class VaporApp {
           await launcherService.launchRecompClient();
         } else if (actionId === 'scan-steam') {
           const detected = await scannerService.detectInstalledPlatforms();
-          await storageService.addLibraryFolder(detected.steam.commonPath);
-          await this.rescanAllDirectories(true);
+          if (detected.steam?.installed) {
+            await storageService.addLibraryFolder(detected.steam.commonPath);
+            await this.rescanAllDirectories(true);
+          } else {
+            this.modals.showToast('Steam Not Detected', 'Steam client directory was not found on this machine.');
+          }
         } else if (actionId === 'scan-d') {
           this.modals.showAddGameModal();
         } else if (actionId === 'saves') {
@@ -171,8 +190,10 @@ class VaporApp {
             this.detailView.activeTab = 'tuning';
             this.showGameDetail(target);
           } else {
-            this.modals.showSettingsModal('diagnostics');
+            this.showOptimizerView();
           }
+        } else if (actionId === 'optimizer') {
+          this.showOptimizerView();
         } else if (actionId === 'diagnostics') {
           this.modals.showSettingsModal('diagnostics');
         }
@@ -197,6 +218,7 @@ class VaporApp {
       },
       onContextMenu: (game, x, y) => this.showContextMenu(game, x, y)
     });
+    this.gridView.viewMode = this.viewMode;
 
     this.detailView = new DetailViewComponent({
       containerId: 'main-content',
@@ -212,6 +234,7 @@ class VaporApp {
       onAddFolder: () => this.modals.showAddGameModal(),
       onOpenGame: (game) => this.showGameDetail(game),
       onRescanAll: (showToasts) => this.rescanAllDirectories(showToasts),
+      onAuthBlocked: () => this.modals.showRoleSwitchModal(),
       onConfirm: (options) => this.modals.showConfirmDialog(options),
       showToast: (title, msg) => this.modals.showToast(title, msg)
     });
@@ -221,12 +244,31 @@ class VaporApp {
       onOpenGame: (game) => this.showGameDetail(game)
     });
 
-    // Listen to game process changes to refresh UI & LastWave floating bar
+    this.optimizerView = new OptimizerViewComponent({
+      containerId: 'main-content',
+      onOpenGameTuning: (game) => {
+        this.detailView.activeTab = 'tuning';
+        this.showGameDetail(game);
+      },
+      showToast: (title, msg) => this.modals.showToast(title, msg)
+    });
+
+    // Listen to game process changes to refresh UI, LastWave bar, & low-GPU gaming mode
     launcherService.onStateChange((event, data) => {
       this.renderQuickGameStrip();
       this.updateLastWaveBar(event, data);
 
-      const notif = storageService.getSettings()?.notifications || {};
+      const curSettings = storageService.getSettings() || {};
+      const reduceOnPlay = curSettings.hardwareAccelOptimizer?.reduceLauncherCompositingOnPlay !== false;
+      if (reduceOnPlay) {
+        if (event === 'started') {
+          themeService.setGamingLowGpuMode(true);
+        } else if (event === 'stopped' && launcherService.runningGames.size === 0) {
+          themeService.setGamingLowGpuMode(false);
+        }
+      }
+
+      const notif = curSettings.notifications || {};
       if (event === 'started' && notif.launchBanner !== false && data?.game?.title) {
         this.modals?.showToast?.('Game Launched', `${data.game.title} session started.`);
       } else if (
@@ -362,6 +404,7 @@ class VaporApp {
     const navLibrary = document.getElementById('nav-pane-library');
     const navDirectories = document.getElementById('nav-pane-directories');
     const navStats = document.getElementById('nav-pane-stats');
+    const navOptimizer = document.getElementById('nav-pane-optimizer');
     const navSettings = document.getElementById('nav-pane-settings-btn');
     const navShortcuts = document.getElementById('nav-pane-shortcuts-btn');
 
@@ -369,6 +412,7 @@ class VaporApp {
     if (navLibrary) navLibrary.addEventListener('click', () => this.showLibraryGrid());
     if (navDirectories) navDirectories.addEventListener('click', () => this.showDirectoriesView());
     if (navStats) navStats.addEventListener('click', () => this.showStatsView());
+    if (navOptimizer) navOptimizer.addEventListener('click', () => this.showOptimizerView());
     if (navSettings) navSettings.addEventListener('click', () => this.modals.showSettingsModal());
     if (navShortcuts) navShortcuts.addEventListener('click', () => this.modals.showShortcutsModal());
 
@@ -569,29 +613,6 @@ class VaporApp {
       });
     }
 
-    const btnToggleView = document.getElementById('btn-toggle-view');
-    const viewToggleLabel = document.getElementById('view-toggle-label');
-    const viewToggleIcon = document.getElementById('view-toggle-icon');
-    if (btnToggleView) {
-      btnToggleView.addEventListener('click', () => {
-        if (this.viewMode === 'grid') {
-          this.viewMode = 'list';
-          if (viewToggleLabel) viewToggleLabel.textContent = 'List';
-          if (viewToggleIcon) {
-            viewToggleIcon.innerHTML = '<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>';
-          }
-        } else {
-          this.viewMode = 'grid';
-          if (viewToggleLabel) viewToggleLabel.textContent = 'Cards';
-          if (viewToggleIcon) {
-            viewToggleIcon.innerHTML = '<path d="M4 11h5V5H4v6zm0 7h5v-6H4v6zm6 0h5v-6h-5v6zm6 0h5v-6h-5v6zm-6-7h5V5h-5v6zm6-6v6h5V5h-5z"/>';
-          }
-        }
-        this.gridView.setViewMode(this.viewMode);
-        this.showLibraryGrid();
-      });
-    }
-
     // Sort Selector
     const selectSort = document.getElementById('select-sort-by');
     if (selectSort) {
@@ -602,28 +623,6 @@ class VaporApp {
         this.showLibraryGrid();
       });
     }
-
-    // Card Density Sizing Toggle (Small / Medium / Large)
-    const btnCardSize = document.getElementById('btn-card-size');
-    const cardSizeLabel = document.getElementById('card-size-label');
-    if (btnCardSize) {
-      btnCardSize.addEventListener('click', () => {
-        const sizes = ['small', 'medium', 'large'];
-        const labels = { small: 'S', medium: 'M', large: 'L' };
-        const titles = { small: 'Small', medium: 'Medium', large: 'Large' };
-        const nextIdx = (sizes.indexOf(this.cardSize) + 1) % sizes.length;
-        this.cardSize = sizes[nextIdx];
-        if (cardSizeLabel) cardSizeLabel.textContent = labels[this.cardSize];
-        btnCardSize.title = `Card Density: ${titles[this.cardSize]} (Click to toggle Small / Medium / Large)`;
-        this.gridView.setCardSize(this.cardSize);
-      });
-    }
-
-    // Shortcuts Cheatsheet Button
-    const btnShortcuts = document.getElementById('btn-shortcuts-help');
-    btnShortcuts?.addEventListener('click', () => {
-      this.modals.showShortcutsModal();
-    });
 
     // 5. LastWave Floating Bottom Status Bar Actions
     const lastwaveStopBtn = document.getElementById('lastwave-stop-btn');
@@ -654,7 +653,7 @@ class VaporApp {
     if (!backdrop) return;
 
     if (imageUrl) {
-      backdrop.style.backgroundImage = `url('${imageUrl}')`;
+      backdrop.style.backgroundImage = `url('${safeUrl(imageUrl, '/icons/fluent_logo.png')}')`;
       backdrop.style.opacity = '0.38';
     } else {
       backdrop.style.opacity = '0';
@@ -714,10 +713,11 @@ class VaporApp {
     quickGamesContainer.innerHTML = recentOrFav.map(g => {
       const isSelected = this.selectedGame && this.selectedGame.id === g.id;
       const isRunning = launcherService.isGameRunning(g.id);
+      const safeTitle = escapeHtml(g.title);
       return `
-        <div class="win11-quick-game-item ${isSelected ? 'active' : ''}" data-id="${g.id}" title="${g.title}">
-          <img class="quick-game-poster" src="${g.coverUrl || '/icons/fluent_logo.png'}" onerror="this.src='/icons/fluent_logo.png'" alt="${g.title}" />
-          <span class="quick-game-title">${g.title}</span>
+        <div class="win11-quick-game-item ${isSelected ? 'active' : ''}" data-id="${escapeHtml(g.id)}" title="${safeTitle}">
+          <img class="quick-game-poster" src="${safeUrl(g.coverUrl, '/icons/fluent_logo.png')}" data-fallback="/icons/fluent_logo.png" alt="${safeTitle}" />
+          <span class="quick-game-title">${safeTitle}</span>
           ${isRunning ? '<span class="quick-game-pulse"></span>' : ''}
         </div>
       `;
@@ -735,7 +735,7 @@ class VaporApp {
   }
 
   setActiveNav(activeId) {
-    const paneItems = ['nav-pane-library', 'nav-pane-directories', 'nav-pane-stats'];
+    const paneItems = ['nav-pane-library', 'nav-pane-directories', 'nav-pane-stats', 'nav-pane-optimizer'];
     let targetEl = null;
     paneItems.forEach(id => {
       const el = document.getElementById(id);
@@ -778,6 +778,8 @@ class VaporApp {
       this.showDirectoriesView();
     } else if (this.currentView === 'stats') {
       this.showStatsView();
+    } else if (this.currentView === 'optimizer') {
+      this.showOptimizerView();
     }
   }
 
@@ -901,6 +903,20 @@ class VaporApp {
     this.activityView?.render();
   }
 
+  showOptimizerView() {
+    this.gridView?.clearSpotlightTimer();
+    this.currentView = 'optimizer';
+    this.selectedGame = null;
+    this.setActiveNav('nav-pane-optimizer');
+    this.setDynamicBackdrop(null);
+    this.renderQuickGameStrip();
+
+    const commandBar = document.getElementById('command-bar-container');
+    if (commandBar) commandBar.style.display = 'none';
+
+    this.optimizerView?.render();
+  }
+
   updateThemeNavUi(mode) {
     const isLight = mode === 'light';
     const label = document.getElementById('nav-pane-theme-label');
@@ -928,6 +944,9 @@ class VaporApp {
 
     const navStat = document.querySelector('#nav-pane-stats span');
     if (navStat) navStat.textContent = i18n.t('nav_activity');
+
+    const navOpt = document.querySelector('#nav-pane-optimizer span');
+    if (navOpt) navOpt.textContent = i18n.t('nav_optimizer');
 
     const navTheme = document.getElementById('nav-pane-theme-label');
     if (navTheme) {
@@ -1002,10 +1021,12 @@ class VaporApp {
             const existing = storageService.getGameByFolder(candidate.folderPath) || storageService.getGameByTitle(candidate.title);
             if (!existing) {
               let enriched = candidate;
-              try {
-                enriched = await metadataService.enrichGame(candidate);
-              } catch (err) {
-                console.warn('Enrichment error during rescan:', err);
+              if (settings.autoFetchCovers !== false) {
+                try {
+                  enriched = await metadataService.enrichGame(candidate);
+                } catch (err) {
+                  console.warn('Enrichment error during rescan:', err);
+                }
               }
               await storageService.saveGame(enriched, false);
               newlyAdded++;

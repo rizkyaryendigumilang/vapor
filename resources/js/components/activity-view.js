@@ -147,7 +147,7 @@ export class ActivityViewComponent {
                 return `
                   <div class="activity-spotlight-card" data-game-id="${escapeHtml(g.id)}" title="${safeTitle}">
                     <div class="activity-spotlight-poster-wrap">
-                      <img class="activity-spotlight-poster" src="${cover}" alt="${safeTitle} cover" onerror="this.src='/icons/fluent_logo.png'" />
+                      <img class="activity-spotlight-poster" src="${cover}" alt="${safeTitle} cover" data-fallback="/icons/fluent_logo.png" />
                       <span class="activity-spotlight-badge tabular-num">${escapeHtml(g.playtimeSeconds > 0 ? g.formattedPlaytime : '0h')}</span>
                     </div>
                     <div class="activity-spotlight-info">
@@ -178,7 +178,7 @@ export class ActivityViewComponent {
                 return `
                   <div class="activity-spotlight-card" data-game-id="${escapeHtml(g.id)}" title="${safeTitle}">
                     <div class="activity-spotlight-poster-wrap">
-                      <img class="activity-spotlight-poster" src="${cover}" alt="${safeTitle} cover" onerror="this.src='/icons/fluent_logo.png'" />
+                      <img class="activity-spotlight-poster" src="${cover}" alt="${safeTitle} cover" data-fallback="/icons/fluent_logo.png" />
                       <span class="activity-spotlight-badge tabular-num">${escapeHtml(g.playtimeSeconds > 0 ? g.formattedPlaytime : '0h')}</span>
                     </div>
                     <div class="activity-spotlight-info">
@@ -346,7 +346,7 @@ export class ActivityViewComponent {
                     <tr data-game-id="${safeId}">
                       <td>
                         <div class="activity-title-cell" data-game-id="${safeId}" title="Open Game Hub for ${safeTitle}">
-                          <img class="activity-mini-cover" src="${cover}" alt="${safeTitle} cover" onerror="this.src='/icons/fluent_logo.png'" />
+                          <img class="activity-mini-cover" src="${cover}" alt="${safeTitle} cover" data-fallback="/icons/fluent_logo.png" />
                           <div>
                             <div class="activity-title-name">${safeTitle}</div>
                             <div class="activity-title-dev">${safeDev}</div>
@@ -400,7 +400,7 @@ export class ActivityViewComponent {
                 const plat = escapeHtml((g.recompAppId ? 'RECOMP' : (g.sourcePlatform || g.source || 'standalone')).toUpperCase());
                 return `
                   <div class="activity-catalog-card" data-game-id="${escapeHtml(g.id)}" title="${safeTitle}">
-                    <img class="activity-catalog-cover" src="${cover}" alt="${safeTitle} cover" onerror="this.src='/icons/fluent_logo.png'" />
+                    <img class="activity-catalog-cover" src="${cover}" alt="${safeTitle} cover" data-fallback="/icons/fluent_logo.png" />
                     <div class="activity-catalog-title">${safeTitle}</div>
                     <div class="activity-catalog-meta">
                       <span class="win11-platform-chip small ${escapeHtml((g.sourcePlatform || 'standalone').toLowerCase())}">${plat}</span>
@@ -436,7 +436,7 @@ export class ActivityViewComponent {
                   return `
                     <div class="activity-rank-row" data-game-id="${escapeHtml(g.id)}" title="Click to view ${safeTitle}">
                       <div class="activity-rank-badge ${rankClass} tabular-num">#${idx + 1}</div>
-                      <img class="activity-rank-poster" src="${cover}" alt="${safeTitle} poster" onerror="this.src='/icons/fluent_logo.png'" />
+                      <img class="activity-rank-poster" src="${cover}" alt="${safeTitle} poster" data-fallback="/icons/fluent_logo.png" />
                       <div class="activity-rank-info">
                         <div class="activity-rank-title-row">
                           <span class="activity-rank-title">${safeTitle}</span>

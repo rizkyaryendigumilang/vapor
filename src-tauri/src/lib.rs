@@ -190,6 +190,7 @@ pub fn run() {
             metadata::check_for_updates,
             launcher::launch_game,
             launcher::is_process_alive,
+            launcher::check_game_session_pid,
             launcher::kill_process,
             launcher::open_path,
             launcher::highlight_file,
@@ -198,10 +199,16 @@ pub fn run() {
             launcher::launch_recomp_client,
             launcher::launch_external_tool,
             launcher::create_save_snapshot,
+            launcher::backup_game_saves_copy,
             launcher::restore_save_snapshot,
             launcher::open_save_directory,
             performance::detect_hardware_specs,
             performance::get_drive_media_type,
+            performance::inspect_game_graphics,
+            performance::apply_windows_gpu_profile,
+            performance::reset_windows_gpu_profile,
+            performance::trim_launcher_resources,
+            launcher::end_session_tuning,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Vapor Launcher");

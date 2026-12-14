@@ -54,7 +54,17 @@ export const DEFAULT_SETTINGS = {
   autoScanOnStartup: true,
   autoFetchCovers: true,
   autoStartDs4: true,
+  autoBackupSavesOnExit: true,
   gpuAcceleration: true,
+  hardwareAccelOptimizer: {
+    preferDiscreteGpu: true,
+    disableFullscreenOptimizations: true,
+    highDpiAware: true,
+    trimLauncherOnLaunch: true,
+    reduceLauncherCompositingOnPlay: true,
+    defaultPowerPlan: 'high_performance',
+    autoTimerResolution: false
+  },
   globalLaunchArgs: '',
   defaultPriority: 'Normal',
   notifications: {
@@ -109,6 +119,11 @@ function mergeSettings(base, patch = {}) {
   const merged = { ...base, ...patch };
   merged.hotkeys = { ...DEFAULT_HOTKEYS, ...(base?.hotkeys || {}), ...(patch?.hotkeys || {}) };
   merged.notifications = { ...DEFAULT_SETTINGS.notifications, ...(base?.notifications || {}), ...(patch?.notifications || {}) };
+  merged.hardwareAccelOptimizer = {
+    ...DEFAULT_SETTINGS.hardwareAccelOptimizer,
+    ...(base?.hardwareAccelOptimizer || {}),
+    ...(patch?.hardwareAccelOptimizer || {})
+  };
   return merged;
 }
 
@@ -143,6 +158,7 @@ export class StorageService {
     this.settings = mergeSettings(DEFAULT_SETTINGS);
     this.isNativeReady = false;
     this.isNeutralinoReady = false;
+    this.onStorageError = null;
   }
 
   async init() {
@@ -234,13 +250,37 @@ export class StorageService {
     }
   }
 
-  normalizeFolderDisplay(folderPath) {
+  isPosixPath(rawPath) {
+    if (!rawPath || typeof rawPath !== 'string') return false;
+    const t = rawPath.trim();
+    return t.startsWith('/') || (!/^[a-zA-Z]:/.test(t) && t.includes('/'));
+  }
+
+  getParentPathKey(rawPath) {
+    const norm = this.normalizePath(rawPath);
+    if (!norm) return '';
+    const idx = norm.lastIndexOf('/');
+    return idx > 0 ? norm.slice(0, idx) : '';
+  }
+
+  normalizeFolderDisplay(folderPath, stripTrailingSep = true) {
     if (!folderPath || typeof folderPath !== 'string') return '';
-    let p = folderPath.trim().replace(/[\\\/]+/g, '\\');
+    const trimmed = folderPath.trim();
+    if (!trimmed) return '';
+
+    if (this.isPosixPath(trimmed)) {
+      let p = trimmed.replace(/\/+/g, '/');
+      if (stripTrailingSep && p.length > 1) {
+        p = p.replace(/\/+$/, '');
+      }
+      return p;
+    }
+
+    let p = trimmed.replace(/[\\\/]+/g, '\\');
     // Ensure bare Windows drive letter like 'D:' becomes 'D:\'
     if (/^[a-zA-Z]:$/.test(p)) {
       p = `${p}\\`;
-    } else if (p.length > 3) {
+    } else if (stripTrailingSep && !/^[a-zA-Z]:\\$/.test(p) && p.length > 3) {
       p = p.replace(/\\+$/, '');
     }
     return p;
@@ -277,11 +317,14 @@ export class StorageService {
       memoryStore.set(STORAGE_KEYS.SETTINGS, serialized);
     }
 
-    if (this.isNativeReady || this.isNeutralinoReady) {
-      try {
-        await withTimeout(window.Neutralino.storage.setData(STORAGE_KEYS.SETTINGS, serialized), 2000);
-      } catch (err) {
-        console.error('Native storage.setData settings failed:', err);
+    let nativeWriteOk = true;
+    if ((this.isNativeReady || this.isNeutralinoReady) && typeof window !== 'undefined' && window.Neutralino?.storage?.setData) {
+      const sentinel = Symbol('storage_write_failed');
+      const res = await withTimeout(window.Neutralino.storage.setData(STORAGE_KEYS.SETTINGS, serialized), 2000, sentinel);
+      if (res === sentinel) {
+        nativeWriteOk = false;
+        console.error('Native storage.setData settings failed or timed out');
+        this.onStorageError?.('Failed persisting settings to disk.');
       }
     }
     return this.settings;
@@ -398,12 +441,12 @@ export class StorageService {
           for (const item of list) {
             const game = new Game(item);
 
-            // Clean path separators in model
+            // Preserve POSIX vs Windows path separators accurately
             if (game.folderPath) {
-              game.folderPath = game.folderPath.replace(/[\\\/]+/g, '\\').replace(/\\+$/, '');
+              game.folderPath = this.normalizeFolderDisplay(game.folderPath, true);
             }
             if (game.executablePath) {
-              game.executablePath = game.executablePath.replace(/[\\\/]+/g, '\\');
+              game.executablePath = this.normalizeFolderDisplay(game.executablePath, false);
             }
 
             // Auto-heal: If game has appId and its cover is fallback SVG, update to official Steam artwork
@@ -417,7 +460,10 @@ export class StorageService {
             const titleKey = this.normalizeTitleKey(game.cleanTitle || game.title);
             const existingByFolder = folderKey ? seenFolders.get(folderKey) : null;
             const existingByTitle = titleKey ? seenTitles.get(titleKey) : null;
-            const duplicate = existingByFolder || existingByTitle;
+            const sameParentRename = existingByTitle &&
+              (!folderKey || !existingByTitle.folderPath ||
+               this.getParentPathKey(game.folderPath) === this.getParentPathKey(existingByTitle.folderPath));
+            const duplicate = existingByFolder || (sameParentRename ? existingByTitle : null);
 
             if (duplicate) {
               // Duplicate found (same folder or same canonical title from renamed/moved folder)
@@ -490,13 +536,16 @@ export class StorageService {
       memoryStore.set(STORAGE_KEYS.GAMES, serialized);
     }
 
-    if (this.isNativeReady || this.isNeutralinoReady) {
-      try {
-        await withTimeout(window.Neutralino.storage.setData(STORAGE_KEYS.GAMES, serialized), 2000);
-      } catch (err) {
-        console.error('Native storage.setData games failed:', err);
+    if ((this.isNativeReady || this.isNeutralinoReady) && typeof window !== 'undefined' && window.Neutralino?.storage?.setData) {
+      const sentinel = Symbol('storage_write_failed');
+      const res = await withTimeout(window.Neutralino.storage.setData(STORAGE_KEYS.GAMES, serialized), 2000, sentinel);
+      if (res === sentinel) {
+        console.error('Native storage.setData games failed or timed out');
+        this.onStorageError?.('Failed persisting game catalog to disk.');
+        return false;
       }
     }
+    return true;
   }
 
   getAllGames() {
@@ -541,7 +590,14 @@ export class StorageService {
       existing = this.getGameByFolder(targetFolder);
     }
     if (!existing && targetTitle) {
-      existing = this.getGameByTitle(targetTitle);
+      const titleMatch = this.getGameByTitle(targetTitle);
+      if (
+        titleMatch &&
+        (!targetFolder || !titleMatch.folderPath ||
+         this.getParentPathKey(gameData.folderPath) === this.getParentPathKey(titleMatch.folderPath))
+      ) {
+        existing = titleMatch;
+      }
     }
 
     if (existing) {
@@ -570,14 +626,22 @@ export class StorageService {
     for (const [id, game] of Array.from(this.games.entries())) {
       if (!game.folderPath || String(id).startsWith('sample_')) continue;
       try {
-        const stats = await withTimeout(window.Neutralino.filesystem.getStats(game.folderPath), 1200, 'timeout');
+        const stats = await Promise.race([
+          window.Neutralino.filesystem.getStats(game.folderPath),
+          new Promise((resolve) => setTimeout(() => resolve('timeout'), 1200))
+        ]);
         if (stats === null) {
           this.games.delete(id);
           removed++;
         }
-      } catch {
-        this.games.delete(id);
-        removed++;
+      } catch (err) {
+        const msg = String(err?.message || err || '');
+        if (/not found|no such file|cannot find|os error [23]\b|enoent/i.test(msg)) {
+          this.games.delete(id);
+          removed++;
+        } else {
+          console.warn(`Skipping prune for ${game.folderPath} due to transient error:`, msg);
+        }
       }
     }
     if (removed > 0) {

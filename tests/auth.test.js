@@ -205,5 +205,17 @@ describe('AuthService & RBAC System', () => {
       assert.equal(result, 'DELETED_DIRECTORY');
       assert.equal(executed, true);
     });
+
+    it('should issue session token without throwing when global Buffer is absent (browser/WebView runtime)', async () => {
+      const prevBuffer = globalThis.Buffer;
+      globalThis.Buffer = undefined;
+      try {
+        const res = await auth.loginWithGitHub({ githubId: '998877', username: 'webview_user' });
+        assert.equal(res.success, true);
+        assert.ok(res.sessionToken.startsWith('vpr_'));
+      } finally {
+        globalThis.Buffer = prevBuffer;
+      }
+    });
   });
 });

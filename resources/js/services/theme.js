@@ -11,6 +11,7 @@ export class ThemeService {
     this.uiScale = 100;
     this.layoutDensity = 'comfortable';
     this.gpuAcceleration = true;
+    this.gamingLowGpu = false;
     this._mediaQuery = null;
     this._mediaListener = null;
   }
@@ -75,6 +76,11 @@ export class ThemeService {
     this.apply();
   }
 
+  setGamingLowGpuMode(enabled) {
+    this.gamingLowGpu = Boolean(enabled);
+    this.apply();
+  }
+
   toggleMode() {
     const nextMode = this.isLight() ? 'dark' : 'light';
     this.setMode(nextMode);
@@ -100,8 +106,11 @@ export class ThemeService {
       classList.push('density-compact');
     }
 
-    if (!this.gpuAcceleration) {
+    if (!this.gpuAcceleration || this.gamingLowGpu) {
       classList.push('gpu-accel-off');
+    }
+    if (this.gamingLowGpu) {
+      classList.push('gaming-low-gpu');
     }
 
     if (document.body) {

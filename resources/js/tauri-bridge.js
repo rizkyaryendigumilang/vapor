@@ -18,6 +18,7 @@
     showWindow: () => invoke('window_show_and_focus'),
     launchGame: (req) => invoke('launch_game', { req }),
     isProcessAlive: (pid) => invoke('is_process_alive', { pid }),
+    checkGameSessionPid: (pid, installDir = '') => invoke('check_game_session_pid', { pid, installDir }),
     killProcess: (pid) => invoke('kill_process', { pid }),
     openPath: (path) => invoke('open_path', { path }),
     highlightFile: (path) => invoke('highlight_file', { path }),
@@ -27,12 +28,22 @@
     launchExternalTool: (toolPath) => invoke('launch_external_tool', { toolPath }),
     createSaveSnapshot: (gameId, snapshotName, appId = '', customSavePath = '') =>
       invoke('create_save_snapshot', { gameId, snapshotName, appId, customSavePath }),
+    backupGameSavesCopy: (gameId, appId = '', customSavePath = '') =>
+      invoke('backup_game_saves_copy', { gameId, appId, customSavePath }),
     restoreSaveSnapshot: (snapshotPath, appId = '', customSavePath = '') =>
       invoke('restore_save_snapshot', { snapshotPath, appId, customSavePath }),
     openSaveDirectory: (appId = '', customSavePath = '') =>
       invoke('open_save_directory', { appId, customSavePath }),
     detectHardwareSpecs: () => invoke('detect_hardware_specs'),
     getDriveMediaType: (folderPath) => invoke('get_drive_media_type', { folderPath }),
+    inspectGameGraphics: (executablePath) => invoke('inspect_game_graphics', { executablePath }),
+    applyWindowsGpuProfile: (executablePath, gpuPreference = 'high_performance', disableFso = true, highDpiAware = true) =>
+      invoke('apply_windows_gpu_profile', { executablePath, gpuPreference, disableFso, highDpiAware }),
+    resetWindowsGpuProfile: (executablePath) =>
+      invoke('reset_windows_gpu_profile', { executablePath }),
+    trimLauncherResources: () => invoke('trim_launcher_resources'),
+    endSessionTuning: (timerApplied = false, previousPowerScheme = null) =>
+      invoke('end_session_tuning', { timerApplied, previousPowerScheme }),
     scanExecutables: (folderPath, maxDepth = 3) => invoke('scan_executables', { folderPath, maxDepth }),
     readImageDataUri: (path) => invoke('read_image_data_uri', { path }),
     getCachedCover: (cacheKey) => invoke('get_cached_cover', { cacheKey }),

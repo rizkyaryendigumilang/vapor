@@ -113,6 +113,7 @@ export class ControllerService {
     this.activeMacroId = 'turbo_attack';
     this.ds4WindowsPath = DS4WINDOWS_DEFAULT_PATH;
     this.isDS4Running = false;
+    this.isDS4Installed = null;
     this.connectedControllers = [];
     this.listeners = new Set();
   }
@@ -241,7 +242,7 @@ export class ControllerService {
       brand,
       isWireless,
       connected: pad.connected,
-      battery: 85, // Web Gamepad API does not expose real battery telemetry
+      battery: null, // Web Gamepad API does not expose real battery telemetry
       batteryEstimated: true,
       profileId: this.activeProfileId,
       outputType: this.getActiveProfile()?.outputType || 'Xbox 360'
@@ -249,28 +250,12 @@ export class ControllerService {
   }
 
   /**
-   * Return connected devices or realistic mock device when testing / disconnected
+   * Return currently connected physical gamepads from Web Gamepad API
    */
   getConnectedControllers() {
+    this.connectedControllers = [];
     this.pollConnectedGamepads();
-    if (this.connectedControllers.length > 0) {
-      return this.connectedControllers;
-    }
-
-    // Default virtual device status mapped to DS4Windows
-    return [
-      {
-        index: 0,
-        id: 'Sony DualShock 4 v.2 (054C:09CC)',
-        name: 'DualShock 4 v.2 (Nexus VIIPER)',
-        brand: 'Sony',
-        isWireless: true,
-        connected: true,
-        battery: 92,
-        profileId: this.activeProfileId,
-        outputType: this.getActiveProfile()?.outputType || 'Xbox 360'
-      }
-    ];
+    return this.connectedControllers;
   }
 
   // --- Profile Management ---
@@ -366,8 +351,43 @@ export class ControllerService {
   }
 
   setDS4WindowsPath(newPath) {
-    this.ds4WindowsPath = newPath;
+    const clean = sanitizeWinPath(String(newPath || '').trim());
+    if (clean) {
+      this.ds4WindowsPath = clean;
+      this.isDS4Installed = null;
+      this.saveState();
+    }
+  }
+
+  async probeDS4Availability() {
+    if (typeof window === 'undefined' || !window.Neutralino?.filesystem?.getStats) {
+      this.isDS4Installed = null;
+      return null;
+    }
+    try {
+      let resolved = this.ds4WindowsPath || DS4WINDOWS_DEFAULT_PATH;
+      const envMatch = resolved.match(/^%([^%]+)%(.*)$/);
+      if (envMatch && window.Neutralino?.os?.getEnv) {
+        const val = await window.Neutralino.os.getEnv(envMatch[1]);
+        if (val) resolved = `${val}${envMatch[2]}`;
+      }
+      const stats = await window.Neutralino.filesystem.getStats(resolved);
+      this.isDS4Installed = Boolean(stats && stats.isFile);
+    } catch {
+      this.isDS4Installed = false;
+    }
+    return this.isDS4Installed;
+  }
+
+  resetDefaults() {
+    this.profiles = [...DEFAULT_CONTROLLER_PROFILES];
+    this.macroSchemes = [...DEFAULT_MACRO_SCHEMES];
+    this.activeProfileId = 'default';
+    this.activeMacroId = 'turbo_attack';
+    this.ds4WindowsPath = DS4WINDOWS_DEFAULT_PATH;
     this.saveState();
+    this.notify('profilesUpdated', this.profiles);
+    this.notify('macrosUpdated', this.macroSchemes);
   }
 
   async launchDS4Windows() {

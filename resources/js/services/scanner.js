@@ -424,11 +424,32 @@ export class ScannerService {
   }
 
   /**
-   * Detect installed client ecosystems (Steam and RecompLauncher) on host dynamically.
+   * Detect installed client ecosystems (Steam and RecompLauncher) across Windows, Linux, and macOS.
    */
   async detectInstalledPlatforms() {
-    const steamCandidates = ['C:\\Program Files (x86)\\Steam', 'D:\\Steam'];
-    const recompCandidates = ['C:\\RecompLauncher', 'D:\\RecompLauncher'];
+    let homeDir = '';
+    if (this.isNeutralinoReady && window.Neutralino?.os?.getEnv) {
+      try {
+        homeDir = (await window.Neutralino.os.getEnv('HOME')) || '';
+      } catch {}
+    }
+    const isPosixHost = Boolean(homeDir && homeDir.startsWith('/'));
+
+    const steamCandidates = isPosixHost
+      ? [
+          joinNativePath(homeDir, '.local', 'share', 'Steam'),
+          joinNativePath(homeDir, '.steam', 'steam'),
+          joinNativePath(homeDir, 'Library', 'Application Support', 'Steam')
+        ]
+      : ['C:\\Program Files (x86)\\Steam', 'D:\\Steam'];
+
+    const recompCandidates = isPosixHost
+      ? [
+          joinNativePath(homeDir, 'RecompLauncher'),
+          joinNativePath(homeDir, '.local', 'bin'),
+          '/Applications/RecompLauncher.app'
+        ]
+      : ['C:\\RecompLauncher', 'D:\\RecompLauncher'];
 
     let steamPath = steamCandidates[0];
     let recompPath = recompCandidates[0];
@@ -438,7 +459,8 @@ export class ScannerService {
     if (this.isNeutralinoReady && window.Neutralino?.filesystem?.getStats) {
       for (const candidate of steamCandidates) {
         try {
-          await window.Neutralino.filesystem.getStats(`${candidate}\\steam.exe`);
+          const probe = isPosixHost ? candidate : joinNativePath(candidate, 'steam.exe');
+          await window.Neutralino.filesystem.getStats(probe);
           steamPath = candidate;
           steamInstalled = true;
           break;
@@ -446,7 +468,8 @@ export class ScannerService {
       }
       for (const candidate of recompCandidates) {
         try {
-          await window.Neutralino.filesystem.getStats(`${candidate}\\recomplauncher.exe`);
+          const probe = isPosixHost ? candidate : joinNativePath(candidate, 'recomplauncher.exe');
+          await window.Neutralino.filesystem.getStats(probe);
           recompPath = candidate;
           recompInstalled = true;
           break;
@@ -459,15 +482,65 @@ export class ScannerService {
         installed: steamInstalled,
         name: 'Steam',
         clientPath: steamPath,
-        commonPath: `${steamPath}\\steamapps\\common`,
-        exePath: `${steamPath}\\steam.exe`
+        commonPath: joinNativePath(steamPath, 'steamapps', 'common'),
+        exePath: isPosixHost ? 'steam' : joinNativePath(steamPath, 'steam.exe')
       },
       recomp: {
         installed: recompInstalled,
         name: 'RecompLauncher',
         clientPath: recompPath,
-        exePath: `${recompPath}\\recomplauncher.exe`
+        exePath: isPosixHost ? recompPath : joinNativePath(recompPath, 'recomplauncher.exe')
       }
+    };
+  }
+
+  async _buildDiscoveredCandidate(folderPath, folderName, exes, fetchRemoteMetadata = true) {
+    const best = this.resolveBestExecutable(exes, folderName);
+    let steamAppId = await this.findSteamAppId(folderPath);
+    const cleanTitle = cleanGameTitle(folderName);
+    const allowAutoFetch = storageService.getSettings()?.autoFetchCovers !== false;
+    const localCover = await this.findLocalCover(folderPath);
+    const emulatorType = await this.findEmulatorInFolder(folderPath);
+    const source = this.detectGameSource(folderPath, exes);
+
+    let recompMatch = null;
+    if (fetchRemoteMetadata && allowAutoFetch && cleanTitle) {
+      const preferRecomp = !steamAppId && metadataService.isLikelyConsoleOrRecompGame({ title: cleanTitle, folderPath, source });
+      if (preferRecomp) {
+        try { recompMatch = await metadataService.searchRecomp(cleanTitle); } catch {}
+      }
+      if (!recompMatch && !steamAppId) {
+        try {
+          const searchRes = await metadataService.searchSteam(cleanTitle);
+          if (searchRes?.appId) steamAppId = searchRes.appId;
+        } catch {}
+      }
+      if (!recompMatch && !steamAppId) {
+        try { recompMatch = await metadataService.searchRecomp(cleanTitle); } catch {}
+      }
+    }
+
+    const steamArt = (allowAutoFetch && steamAppId) ? getSteamArtworkUrls(steamAppId) : { coverUrl: '', bannerUrl: '', logoUrl: '' };
+
+    return {
+      title: cleanTitle,
+      originalFolderName: folderName,
+      folderPath,
+      executablePath: best ? best.fullPath : exes[0].fullPath,
+      availableExecutables: exes.map(e => ({ name: e.name, fullPath: e.fullPath })),
+      appId: steamAppId,
+      recompAppId: recompMatch ? recompMatch.recompAppId : null,
+      coverUrl: localCover || steamArt.coverUrl || recompMatch?.coverUrl || '',
+      bannerUrl: steamArt.bannerUrl || recompMatch?.bannerUrl || '',
+      logoUrl: steamArt.logoUrl || recompMatch?.logoUrl || '',
+      iconUrl: recompMatch?.iconUrl || '',
+      developer: recompMatch?.developer || undefined,
+      genres: recompMatch?.genres || undefined,
+      description: recompMatch?.description || undefined,
+      releaseDate: recompMatch?.releaseDate || undefined,
+      emulatorType,
+      source,
+      steamAppId
     };
   }
 
@@ -520,72 +593,46 @@ export class ScannerService {
     }
 
     try {
-      // 1. Check if cleanRoot itself is a single game directory
+      // Skip duplicate API search inside scanner when caller callback immediately enriches each candidate
+      const shouldPreFetchMetadata = typeof onGameDiscovered !== 'function';
+
+      // 1. Check if cleanRoot itself is a single game directory (never misindex parent collection folders)
       const baseName = cleanRoot.replace(/[\\\/]+$/, '').split(/[\\\/]/).pop() || '';
       const isGenericLib = ['common', 'games', 'steam', 'steamapps', 'recomp', 'recomplauncher'].includes(baseName.toLowerCase()) || cleanRoot.length <= 3;
 
+      const rootEntries = await window.Neutralino.filesystem.readDirectory(cleanRoot);
+      const rootNames = rootEntries.map((e) => String(e.entry || '').toLowerCase());
+      const hasRootGameMarker = rootNames.some((n) =>
+        n === 'steam_appid.txt' ||
+        n === 'steam_emu.ini' ||
+        n === 'unityplayer.dll' ||
+        n === 'engine' ||
+        n === 'binaries' ||
+        n === 'bin' ||
+        n.endsWith('_data')
+      );
+
+      let handledAsSingleGame = false;
       if (!isGenericLib) {
-        const rootExes = await this.findExecutablesInFolder(cleanRoot, 2);
-        if (rootExes.length > 0) {
-          const best = this.resolveBestExecutable(rootExes, baseName);
-          let steamAppId = await this.findSteamAppId(cleanRoot);
-          const cleanTitle = cleanGameTitle(baseName);
-
-          const allowAutoFetch = storageService.getSettings()?.autoFetchCovers !== false;
-          const localCover = await this.findLocalCover(cleanRoot);
-          const emulatorType = await this.findEmulatorInFolder(cleanRoot);
-          const source = this.detectGameSource(cleanRoot, rootExes);
-          const preferRecomp = !steamAppId && metadataService.isLikelyConsoleOrRecompGame({ title: cleanTitle, folderPath: cleanRoot, source });
-          let recompMatch = null;
-
-          if (allowAutoFetch && preferRecomp && cleanTitle) {
-            try { recompMatch = await metadataService.searchRecomp(cleanTitle); } catch {}
-          }
-
-          if (allowAutoFetch && !recompMatch && !steamAppId && cleanTitle) {
-            try {
-              const searchRes = await metadataService.searchSteam(cleanTitle);
-              if (searchRes && searchRes.appId) steamAppId = searchRes.appId;
-            } catch {}
-          }
-
-          if (allowAutoFetch && !recompMatch && !steamAppId && cleanTitle) {
-            try { recompMatch = await metadataService.searchRecomp(cleanTitle); } catch {}
-          }
-
-          const steamArt = (allowAutoFetch && steamAppId) ? getSteamArtworkUrls(steamAppId) : { coverUrl: '', bannerUrl: '', logoUrl: '' };
-
-          const candidate = {
-            title: cleanTitle,
-            originalFolderName: baseName,
-            folderPath: cleanRoot,
-            executablePath: best ? best.fullPath : rootExes[0].fullPath,
-            availableExecutables: rootExes.map(e => ({ name: e.name, fullPath: e.fullPath })),
-            appId: steamAppId,
-            recompAppId: recompMatch ? recompMatch.recompAppId : null,
-            coverUrl: localCover || steamArt.coverUrl || (recompMatch ? recompMatch.coverUrl : '') || '',
-            bannerUrl: steamArt.bannerUrl || (recompMatch ? recompMatch.bannerUrl : '') || '',
-            logoUrl: steamArt.logoUrl || (recompMatch ? recompMatch.logoUrl : '') || '',
-            iconUrl: recompMatch ? recompMatch.iconUrl : '',
-            developer: recompMatch?.developer || undefined,
-            genres: recompMatch?.genres || undefined,
-            description: recompMatch?.description || undefined,
-            releaseDate: recompMatch?.releaseDate || undefined,
-            emulatorType: emulatorType,
-            source: source,
-            steamAppId: steamAppId
-          };
-
+        const probeExes = await this.findExecutablesInFolder(cleanRoot, 3);
+        const hasDirectRootExe = probeExes.some((e) => !/[\\\/]/.test(String(e.relativePath || '')));
+        if ((hasDirectRootExe || hasRootGameMarker) && probeExes.length > 0) {
+          const candidate = await this._buildDiscoveredCandidate(cleanRoot, baseName, probeExes, shouldPreFetchMetadata);
           discovered.push(candidate);
           seenPaths.add(cleanRoot.toLowerCase());
+          handledAsSingleGame = true;
           if (typeof onGameDiscovered === 'function') {
             await onGameDiscovered(candidate);
           }
         }
       }
 
+      if (handledAsSingleGame) {
+        return discovered;
+      }
+
       // 2. Scan child subdirectories for game folders
-      const entries = await window.Neutralino.filesystem.readDirectory(cleanRoot);
+      const entries = rootEntries;
       for (const entry of entries) {
         if (entry.entry === '.' || entry.entry === '..') continue;
         const entryType = String(entry.type || '').toUpperCase();
@@ -613,55 +660,7 @@ export class ScannerService {
 
         const exes = await this.findExecutablesInFolder(gameFolderPath);
         if (exes.length > 0) {
-          const best = this.resolveBestExecutable(exes, folderName);
-          let steamAppId = await this.findSteamAppId(gameFolderPath);
-          const cleanTitle = cleanGameTitle(folderName);
-
-          const allowAutoFetch = storageService.getSettings()?.autoFetchCovers !== false;
-          const localCover = await this.findLocalCover(gameFolderPath);
-          const emulatorType = await this.findEmulatorInFolder(gameFolderPath);
-          const source = this.detectGameSource(gameFolderPath, exes);
-          const preferRecomp = !steamAppId && metadataService.isLikelyConsoleOrRecompGame({ title: cleanTitle, folderPath: gameFolderPath, source });
-          let recompMatch = null;
-
-          if (allowAutoFetch && preferRecomp && cleanTitle) {
-            try { recompMatch = await metadataService.searchRecomp(cleanTitle); } catch {}
-          }
-
-          if (allowAutoFetch && !recompMatch && !steamAppId && cleanTitle) {
-            try {
-              const searchRes = await metadataService.searchSteam(cleanTitle);
-              if (searchRes && searchRes.appId) steamAppId = searchRes.appId;
-            } catch {}
-          }
-
-          if (allowAutoFetch && !recompMatch && !steamAppId && cleanTitle) {
-            try { recompMatch = await metadataService.searchRecomp(cleanTitle); } catch {}
-          }
-
-          const steamArt = (allowAutoFetch && steamAppId) ? getSteamArtworkUrls(steamAppId) : { coverUrl: '', bannerUrl: '', logoUrl: '' };
-
-          const candidate = {
-            title: cleanTitle,
-            originalFolderName: folderName,
-            folderPath: gameFolderPath,
-            executablePath: best ? best.fullPath : exes[0].fullPath,
-            availableExecutables: exes.map(e => ({ name: e.name, fullPath: e.fullPath })),
-            appId: steamAppId,
-            recompAppId: recompMatch ? recompMatch.recompAppId : null,
-            coverUrl: localCover || steamArt.coverUrl || (recompMatch ? recompMatch.coverUrl : '') || '',
-            bannerUrl: steamArt.bannerUrl || (recompMatch ? recompMatch.bannerUrl : '') || '',
-            logoUrl: steamArt.logoUrl || (recompMatch ? recompMatch.logoUrl : '') || '',
-            iconUrl: recompMatch ? recompMatch.iconUrl : '',
-            developer: recompMatch?.developer || undefined,
-            genres: recompMatch?.genres || undefined,
-            description: recompMatch?.description || undefined,
-            releaseDate: recompMatch?.releaseDate || undefined,
-            emulatorType: emulatorType,
-            source: source,
-            steamAppId: steamAppId
-          };
-
+          const candidate = await this._buildDiscoveredCandidate(gameFolderPath, folderName, exes, shouldPreFetchMetadata);
           discovered.push(candidate);
           seenPaths.add(gameFolderPath.toLowerCase());
           if (typeof onGameDiscovered === 'function') {

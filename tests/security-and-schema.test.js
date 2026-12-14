@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   escapeHtml,
   safeUrl,
@@ -84,5 +86,43 @@ describe('Security Sanitization, Safe IPC & Schema v2', () => {
     await storage.setItem('vapor_test_key', { ok: true, count: 42 });
     const loaded = await storage.getItem('vapor_test_key');
     assert.deepEqual(loaded, { ok: true, count: 42 });
+  });
+
+  it('should enforce strict Tauri CSP and avoid inline DOM event handlers in frontend assets', () => {
+    const conf = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src-tauri/tauri.conf.json'), 'utf8'));
+    const csp = conf?.app?.security?.csp;
+    assert.equal(typeof csp, 'string');
+    assert.ok(csp.includes("default-src 'self'"));
+    assert.ok(csp.includes("script-src 'self'"));
+
+    const walk = (dir) => {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      const files = [];
+      for (const e of entries) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) files.push(...walk(full));
+        else if (e.name.endsWith('.js') || e.name.endsWith('.html')) files.push(full);
+      }
+      return files;
+    };
+    for (const file of walk(path.join(process.cwd(), 'resources'))) {
+      const content = fs.readFileSync(file, 'utf8');
+      assert.equal(/\son(error|click|change|input)=/i.test(content), false, `Inline DOM handler found in ${file}`);
+    }
+  });
+
+  it('should keep CI release workflow, Linux .deb script, and Windows Inno Setup aligned and typo-free', () => {
+    const releaseYml = fs.readFileSync(path.join(process.cwd(), '.github/workflows/release.yml'), 'utf8');
+    assert.ok(releaseYml.includes("startsWith(github.ref, 'refs/tags/v')"), 'publish-release must guard against untagged branch runs');
+    assert.ok(releaseYml.includes("chore(release):"), 'prepare should skip duplicate commit runs when tagging release');
+
+    const debSh = fs.readFileSync(path.join(process.cwd(), 'installer/build-linux-deb.sh'), 'utf8');
+    assert.ok(debSh.includes('Name=Vapor Launcher'));
+    assert.ok(debSh.includes('StartupWMClass=vapor-launcher'));
+    assert.ok(debSh.includes('libayatana-appindicator3-1'));
+    assert.equal(debSh.includes('Launche\n') || debSh.includes('launche\n'), false);
+
+    const iss = fs.readFileSync(path.join(process.cwd(), 'installer/vapor-setup.iss'), 'utf8');
+    assert.ok(iss.includes('OutputBaseFilename=vapor-launcher-v{#MyAppVersion}-windows-x64-setup'));
   });
 });

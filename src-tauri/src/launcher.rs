@@ -25,11 +25,27 @@ pub struct LaunchGameRequest {
     pub priority_class: Option<String>,
     #[serde(rename = "affinityMask")]
     pub affinity_mask: Option<String>,
+    #[serde(rename = "timerResolution")]
+    pub timer_resolution: Option<bool>,
+    #[serde(rename = "powerPlan")]
+    pub power_plan: Option<String>,
+    #[serde(rename = "gpuPreference")]
+    pub gpu_preference: Option<String>,
+    #[serde(rename = "disableFullscreenOptimizations")]
+    pub disable_fso: Option<bool>,
+    #[serde(rename = "highDpiAware")]
+    pub high_dpi_aware: Option<bool>,
+    #[serde(rename = "trimLauncherOnLaunch")]
+    pub trim_launcher_on_launch: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct LaunchGameResponse {
     pub pid: u32,
+    #[serde(rename = "previousPowerScheme")]
+    pub previous_power_scheme: Option<String>,
+    #[serde(rename = "timerApplied")]
+    pub timer_applied: bool,
 }
 
 #[derive(Debug, Serialize, serde::Deserialize)]
@@ -101,6 +117,65 @@ pub fn parse_affinity_mask(raw: Option<&str>) -> Option<usize> {
 }
 
 #[cfg(windows)]
+fn build_elevated_ps_script(
+    safe_exe: &str,
+    safe_wd: &str,
+    safe_args: &str,
+    env_vars: &Option<HashMap<String, String>>,
+    pid_file: &Path,
+) -> String {
+    let mut lines = Vec::new();
+    if let Some(envs) = env_vars {
+        for (k, v) in envs {
+            if is_safe_env_key(k) {
+                let safe_val = v.replace('\'', "''");
+                lines.push(format!("Set-Item -Path 'Env:{k}' -Value '{safe_val}'"));
+            }
+        }
+    }
+    let safe_pid = pid_file.to_string_lossy().replace('\'', "''");
+    lines.push(format!(
+        "$p = Start-Process -FilePath '{safe_exe}' -WorkingDirectory '{safe_wd}' {safe_args} -PassThru; if ($p) {{ Set-Content -Path '{safe_pid}' -Value $p.Id -NoNewline }}"
+    ));
+    lines.join("\n")
+}
+
+pub fn is_safe_install_dir_probe(dir: &Path) -> bool {
+    let normalized = dir.components().count();
+    normalized >= 3 && dir.is_dir()
+}
+
+pub fn process_exe_matches_dir(proc_exe: &Path, install_dir: &Path) -> bool {
+    let proc_str = proc_exe.to_string_lossy();
+    let dir_str = install_dir.to_string_lossy();
+    let p_trimmed = proc_str.trim_end_matches(['\\', '/']);
+    let d_trimmed = dir_str.trim_end_matches(['\\', '/']);
+    if d_trimmed.is_empty() {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        let p_low = p_trimmed.to_ascii_lowercase();
+        let d_low = d_trimmed.to_ascii_lowercase();
+        return p_low.starts_with(&d_low)
+            && p_low
+                .as_bytes()
+                .get(d_low.len())
+                .map(|&b| b == b'\\' || b == b'/')
+                .unwrap_or(false);
+    }
+    #[cfg(not(windows))]
+    {
+        p_trimmed.starts_with(d_trimmed)
+            && p_trimmed
+                .as_bytes()
+                .get(d_trimmed.len())
+                .map(|&b| b == b'/' || b == b'\\')
+                .unwrap_or(false)
+    }
+}
+
+#[cfg(windows)]
 fn apply_process_tuning(pid: u32, priority_class: Option<&str>, affinity_mask: Option<&str>) {
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Threading::{
@@ -159,10 +234,33 @@ pub fn launch_game(req: LaunchGameRequest) -> Result<LaunchGameResponse, String>
         .or_else(|| exe_path.parent().map(Path::to_path_buf))
         .unwrap_or_else(|| PathBuf::from("."));
 
+    let gpu_pref = req.gpu_preference.as_deref().unwrap_or("default");
+    let disable_fso = req.disable_fso.unwrap_or(false);
+    let high_dpi = req.high_dpi_aware.unwrap_or(false);
+    if gpu_pref != "default" || disable_fso || high_dpi {
+        let _ = crate::performance::apply_windows_gpu_profile_sync(
+            &exe_path.to_string_lossy(),
+            gpu_pref,
+            disable_fso,
+            high_dpi,
+        );
+    }
+
+    let timer_applied = if req.timer_resolution.unwrap_or(false) {
+        crate::performance::set_high_precision_timer(true);
+        true
+    } else {
+        false
+    };
+    let previous_power_scheme = req
+        .power_plan
+        .as_deref()
+        .and_then(crate::performance::activate_power_plan);
+
     if req.run_as_admin.unwrap_or(false) {
         #[cfg(windows)]
         {
-            // Elevated launch via PowerShell Start-Process -Verb RunAs -PassThru (single-quoted safe)
+            // Elevated launch via PowerShell Start-Process -Verb RunAs (forwards safe envVars when present)
             let safe_exe = exe_path.to_string_lossy().replace('\'', "''");
             let safe_wd = work_dir.to_string_lossy().replace('\'', "''");
             let safe_args = req
@@ -173,24 +271,84 @@ pub fn launch_game(req: LaunchGameRequest) -> Result<LaunchGameResponse, String>
                 .map(|a| format!("-ArgumentList '{}'", a.replace('\'', "''")))
                 .unwrap_or_default();
 
-            let script = format!(
-                "$p = Start-Process -FilePath '{safe_exe}' -WorkingDirectory '{safe_wd}' {safe_args} -Verb RunAs -PassThru; if ($p) {{ $p.Id }}"
-            );
-            let output = Command::new("powershell")
-                .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output()
-                .map_err(|e| format!("Elevated launch failed: {e}"))?;
-            let pid_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            let pid = pid_str
-                .parse::<u32>()
-                .map_err(|_| format!("Elevated launch returned no PID (stderr: {})", String::from_utf8_lossy(&output.stderr)))?;
+            let has_safe_envs = req
+                .env_vars
+                .as_ref()
+                .map(|m| m.keys().any(|k| is_safe_env_key(k)))
+                .unwrap_or(false);
+
+            let pid = if has_safe_envs {
+                let unique = format!(
+                    "{}_{}",
+                    std::process::id(),
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0)
+                );
+                let ps1_path = std::env::temp_dir().join(format!("vapor_elev_{unique}.ps1"));
+                let pid_path = std::env::temp_dir().join(format!("vapor_elev_{unique}.pid"));
+                let ps1_body = build_elevated_ps_script(
+                    &safe_exe,
+                    &safe_wd,
+                    &safe_args,
+                    &req.env_vars,
+                    &pid_path,
+                );
+                fs::write(&ps1_path, ps1_body)
+                    .map_err(|e| format!("Failed staging elevated launcher script: {e}"))?;
+                let safe_ps1 = ps1_path.to_string_lossy().replace('\'', "''");
+                let launch_cmd = format!(
+                    "Start-Process -FilePath 'powershell' -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File','{safe_ps1}' -Verb RunAs -Wait"
+                );
+                let output = Command::new("powershell")
+                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &launch_cmd])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .output()
+                    .map_err(|e| {
+                        let _ = fs::remove_file(&ps1_path);
+                        let _ = fs::remove_file(&pid_path);
+                        format!("Elevated launch failed: {e}")
+                    })?;
+                let _ = fs::remove_file(&ps1_path);
+                let pid_str = fs::read_to_string(&pid_path).unwrap_or_default();
+                let _ = fs::remove_file(&pid_path);
+                pid_str.trim().parse::<u32>().map_err(|_| {
+                    format!(
+                        "Elevated launch returned no PID (stderr: {})",
+                        String::from_utf8_lossy(&output.stderr)
+                    )
+                })?
+            } else {
+                let script = format!(
+                    "$p = Start-Process -FilePath '{safe_exe}' -WorkingDirectory '{safe_wd}' {safe_args} -Verb RunAs -PassThru; if ($p) {{ $p.Id }}"
+                );
+                let output = Command::new("powershell")
+                    .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .output()
+                    .map_err(|e| format!("Elevated launch failed: {e}"))?;
+                let pid_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                pid_str.parse::<u32>().map_err(|_| {
+                    format!(
+                        "Elevated launch returned no PID (stderr: {})",
+                        String::from_utf8_lossy(&output.stderr)
+                    )
+                })?
+            };
             apply_process_tuning(
                 pid,
                 req.priority_class.as_deref(),
                 req.affinity_mask.as_deref(),
             );
-            return Ok(LaunchGameResponse { pid });
+            if req.trim_launcher_on_launch.unwrap_or(false) {
+                let _ = crate::performance::trim_launcher_resources();
+            }
+            return Ok(LaunchGameResponse {
+                pid,
+                previous_power_scheme,
+                timer_applied,
+            });
         }
     }
 
@@ -239,7 +397,74 @@ pub fn launch_game(req: LaunchGameRequest) -> Result<LaunchGameResponse, String>
         req.affinity_mask.as_deref(),
     );
 
-    Ok(LaunchGameResponse { pid })
+    if req.trim_launcher_on_launch.unwrap_or(false) {
+        let _ = crate::performance::trim_launcher_resources();
+    }
+
+    Ok(LaunchGameResponse {
+        pid,
+        previous_power_scheme,
+        timer_applied,
+    })
+}
+
+#[tauri::command]
+pub fn end_session_tuning(timer_applied: Option<bool>, previous_power_scheme: Option<String>) {
+    if timer_applied.unwrap_or(false) {
+        crate::performance::set_high_precision_timer(false);
+    }
+    if let Some(guid) = previous_power_scheme.as_deref() {
+        crate::performance::restore_power_plan_guid(guid);
+    }
+}
+
+#[tauri::command]
+pub fn check_game_session_pid(pid: u32, install_dir: Option<String>) -> Option<u32> {
+    if is_process_alive(pid) {
+        return Some(pid);
+    }
+
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let self_pid = std::process::id();
+    let root_pid = sysinfo::Pid::from_u32(pid);
+
+    if pid > 0 {
+        for (proc_pid, proc_info) in sys.processes() {
+            let candidate_id = proc_pid.as_u32();
+            if candidate_id == self_pid || candidate_id == pid {
+                continue;
+            }
+            if proc_info.parent() == Some(root_pid) {
+                let name = proc_info.name().to_string_lossy();
+                if !crate::scanner::is_blacklisted_executable(&name) {
+                    return Some(candidate_id);
+                }
+            }
+        }
+    }
+
+    if let Some(dir_raw) = install_dir.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let dir_path = Path::new(dir_raw);
+        if is_safe_install_dir_probe(dir_path) {
+            for (proc_pid, proc_info) in sys.processes() {
+                let candidate_id = proc_pid.as_u32();
+                if candidate_id == self_pid || candidate_id == pid {
+                    continue;
+                }
+                if let Some(exe) = proc_info.exe() {
+                    let name = proc_info.name().to_string_lossy();
+                    if !crate::scanner::is_blacklisted_executable(&name)
+                        && process_exe_matches_dir(exe, dir_path)
+                    {
+                        return Some(candidate_id);
+                    }
+                }
+            }
+        }
+    }
+
+    None
 }
 
 #[tauri::command]
@@ -620,6 +845,73 @@ pub fn copy_dir_recursive(src: &Path, dst: &Path, skip_manifest: bool) -> Result
 }
 
 #[tauri::command]
+pub fn backup_game_saves_copy(
+    game_id: String,
+    app_id: Option<String>,
+    custom_save_path: Option<String>,
+) -> Result<SnapshotResult, String> {
+    let safe_id: String = game_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    if safe_id.is_empty() {
+        return Err("Invalid game_id".to_string());
+    }
+
+    let source_dir = resolve_save_source_dir(app_id.as_deref(), custom_save_path.as_deref())
+        .ok_or_else(|| "No save directory found to copy.".to_string())?;
+
+    let backup_root = crate::storage::resolve_app_dir("Backups").join(&safe_id);
+    let staging_dir = backup_root.join(format!("AutoSaveCopy_staging_{}", std::process::id()));
+    let latest_dir = backup_root.join("AutoSaveCopy");
+    let prev_dir = backup_root.join("AutoSaveCopy_prev");
+
+    if staging_dir.exists() {
+        let _ = fs::remove_dir_all(&staging_dir);
+    }
+    fs::create_dir_all(&staging_dir)
+        .map_err(|e| format!("Failed creating save copy staging dir: {e}"))?;
+
+    let (file_count, total_bytes) = copy_dir_recursive(&source_dir, &staging_dir, false)?;
+    if file_count == 0 {
+        let _ = fs::remove_dir_all(&staging_dir);
+        return Err(format!(
+            "Save directory {} contains 0 files to copy.",
+            source_dir.display()
+        ));
+    }
+
+    if latest_dir.exists() {
+        if prev_dir.exists() {
+            let _ = fs::remove_dir_all(&prev_dir);
+        }
+        let _ = fs::rename(&latest_dir, &prev_dir);
+    }
+
+    if let Err(e) = fs::rename(&staging_dir, &latest_dir) {
+        if prev_dir.exists() && !latest_dir.exists() {
+            let _ = fs::rename(&prev_dir, &latest_dir);
+        }
+        let _ = fs::remove_dir_all(&staging_dir);
+        return Err(format!("Failed committing save game copy: {e}"));
+    }
+
+    let source_path = source_dir.to_string_lossy().to_string();
+    let result = SnapshotResult {
+        path: latest_dir.to_string_lossy().to_string(),
+        source_path,
+        file_count,
+        total_bytes,
+    };
+
+    if let Ok(manifest_json) = serde_json::to_string_pretty(&result) {
+        let _ = fs::write(latest_dir.join("vapor_snapshot_manifest.json"), manifest_json);
+    }
+
+    Ok(result)
+}
+
+#[tauri::command]
 pub fn create_save_snapshot(
     game_id: String,
     snapshot_name: String,
@@ -823,4 +1115,77 @@ mod tests {
         .unwrap_err();
         assert!(err.contains("No save directory found"));
     }
+
+    #[test]
+    fn creates_and_rotates_auto_save_copy() {
+        let base = std::env::temp_dir().join(format!("vapor_test_autocopy_{}", std::process::id()));
+        let src = base.join("live_save");
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("slot.sav"), b"SAVE_V1").unwrap();
+
+        let first = backup_game_saves_copy(
+            "autocopy_test_game".to_string(),
+            None,
+            Some(src.to_string_lossy().to_string()),
+        )
+        .unwrap();
+        assert_eq!(first.file_count, 1);
+        assert!(Path::new(&first.path).join("slot.sav").is_file());
+
+        // Mutate live save and trigger second copy -> rotates previous copy safely
+        fs::write(src.join("slot.sav"), b"SAVE_V2").unwrap();
+        let second = backup_game_saves_copy(
+            "autocopy_test_game".to_string(),
+            None,
+            Some(src.to_string_lossy().to_string()),
+        )
+        .unwrap();
+        assert_eq!(fs::read(Path::new(&second.path).join("slot.sav")).unwrap(), b"SAVE_V2");
+        let prev_dir = Path::new(&second.path).parent().unwrap().join("AutoSaveCopy_prev");
+        assert_eq!(fs::read(prev_dir.join("slot.sav")).unwrap(), b"SAVE_V1");
+
+        // Restore from AutoSaveCopy overwrites corrupted save cleanly
+        fs::write(src.join("slot.sav"), b"BROKEN").unwrap();
+        let restored = restore_save_snapshot(second.path.clone(), None, None).unwrap();
+        assert_eq!(restored.restored_files, 1);
+        assert_eq!(fs::read(src.join("slot.sav")).unwrap(), b"SAVE_V2");
+
+        let _ = fs::remove_dir_all(&base);
+        if let Some(p) = Path::new(&second.path).parent() {
+            let _ = fs::remove_dir_all(p);
+        }
+    }
+
+    #[test]
+    fn validates_install_dir_probe_and_process_exe_matching() {
+        assert!(!is_safe_install_dir_probe(Path::new(r"C:\")));
+        let tmp = std::env::temp_dir().join(format!("vapor_test_dirmatch_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("Binaries").join("Win64")).unwrap();
+        assert!(is_safe_install_dir_probe(&tmp));
+        assert!(process_exe_matches_dir(
+            &tmp.join("Binaries").join("Win64").join("Game-Win64-Shipping.exe"),
+            &tmp
+        ));
+        assert!(!process_exe_matches_dir(Path::new(r"C:\Windows\System32\cmd.exe"), &tmp));
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn builds_elevated_env_script_safely() {
+        let mut envs = HashMap::new();
+        envs.insert("DXVK_ASYNC".to_string(), "1".to_string());
+        envs.insert("BAD;KEY".to_string(), "x".to_string());
+        let pid_path = PathBuf::from(r"C:\Temp\test.pid");
+        let script = build_elevated_env_test_helper(envs, &pid_path);
+        assert!(script.contains("Set-Item -Path 'Env:DXVK_ASYNC' -Value '1'"));
+        assert!(!script.contains("BAD;KEY"));
+    }
+}
+
+#[cfg(all(windows, test))]
+fn build_elevated_env_test_helper(envs: HashMap<String, String>, pid_path: &Path) -> String {
+    build_elevated_ps_script(r"C:\Games\Test.exe", r"C:\Games", "", &Some(envs), pid_path)
 }

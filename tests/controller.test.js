@@ -70,12 +70,27 @@ describe('ControllerService & DS4Windows Nexus Integration', () => {
     assert.equal(controller.getMacroSchemeById('custom_combo').id, 'turbo_attack');
   });
 
-  it('should detect and normalize connected gamepads or provide fallback status', () => {
-    const controllers = controller.getConnectedControllers();
-    assert.ok(Array.isArray(controllers));
-    assert.ok(controllers.length > 0);
-    assert.ok(controllers[0].name.includes('DualShock'));
-    assert.ok(controllers[0].battery > 0);
+  it('should return empty connected list when no hardware gamepad is connected and detect attached pads', () => {
+    assert.deepEqual(controller.getConnectedControllers(), []);
+
+    const prevDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        getGamepads: () => [{ id: 'DualSense Wireless Controller (054C:0CE6)', connected: true }]
+      },
+      configurable: true
+    });
+    try {
+      const detected = controller.getConnectedControllers();
+      assert.equal(detected.length, 1);
+      assert.equal(detected[0].brand, 'Sony');
+    } finally {
+      if (prevDesc) {
+        Object.defineProperty(globalThis, 'navigator', prevDesc);
+      } else {
+        delete globalThis.navigator;
+      }
+    }
   });
 
   it('should normalize Sony DualSense and Nintendo Switch Pro controllers correctly', () => {
@@ -88,6 +103,11 @@ describe('ControllerService & DS4Windows Nexus Integration', () => {
     const normalizedSwitch = controller.normalizeGamepad(mockPadSwitch, 1);
     assert.equal(normalizedSwitch.brand, 'Nintendo');
     assert.equal(normalizedSwitch.name, 'Nintendo Switch Pro');
+    assert.equal(normalizedSwitch.battery, null);
+    assert.equal(normalizedSwitch.batteryEstimated, true);
+
+    controller.setDS4WindowsPath('D:\\Tools\\DS4\\DS4Windows.exe" & calc');
+    assert.equal(controller.getDS4WindowsPath(), 'D:\\Tools\\DS4\\DS4Windows.exe  calc');
   });
 
   it('should auto-apply game profile and macro scheme when game launches', async () => {

@@ -202,4 +202,54 @@ describe('StorageService', () => {
     assert.equal(s.notifications.chime, false);
     assert.equal(s.notifications.launchBanner, true);
   });
+
+  it('should preserve POSIX paths on load/save, keep distinct-folder same-title games separate, and survive transient prune errors', async () => {
+    await storage.saveSettings({ libraryFolders: [] });
+    await storage.addLibraryFolder('/home/rizky/Games/');
+    assert.deepEqual(storage.getSettings().libraryFolders, ['/home/rizky/Games']);
+
+    const gameLinux = await storage.saveGame({
+      title: 'Doom',
+      folderPath: '/home/rizky/Games/Doom1993',
+      executablePath: '/home/rizky/Games/Doom1993/doom.x86_64'
+    });
+    const gameSecondRoot = await storage.saveGame({
+      title: 'Doom',
+      folderPath: '/mnt/ssd/Archive/Doom',
+      executablePath: '/mnt/ssd/Archive/Doom/doom.AppImage'
+    });
+
+    assert.notEqual(gameLinux.id, gameSecondRoot.id);
+    assert.equal(storage.getAllGames().length, 2);
+
+    const fresh = new StorageService();
+    await fresh.loadGames();
+    assert.equal(fresh.getGameById(gameLinux.id).folderPath, '/home/rizky/Games/Doom1993');
+    assert.equal(fresh.getGameById(gameLinux.id).executablePath, '/home/rizky/Games/Doom1993/doom.x86_64');
+
+    // Transient filesystem errors should NOT prune games
+    const prevWin = globalThis.window;
+    globalThis.window = {
+      Neutralino: {
+        storage: {
+          setData: async () => true
+        },
+        filesystem: {
+          getStats: async (p) => {
+            if (p.includes('Doom1993')) throw new Error('Permission denied');
+            throw new Error('No such file or directory');
+          }
+        }
+      }
+    };
+    fresh.isNeutralinoReady = true;
+    try {
+      const removed = await fresh.pruneMissingGames();
+      assert.equal(removed, 1);
+      assert.ok(fresh.getGameById(gameLinux.id), 'transient permission error must preserve game');
+      assert.equal(fresh.getGameById(gameSecondRoot.id), null, 'missing folder should be pruned');
+    } finally {
+      globalThis.window = prevWin;
+    }
+  });
 });

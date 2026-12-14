@@ -38,7 +38,13 @@ export const DEFAULT_PERFORMANCE_PROFILE = {
   affinityMask: '0xFFFFFFFF',
   enableDxvkAsync: false,
   timerResolution: false,
-  powerPlan: 'high_performance', // 'balanced' | 'high_performance'
+  powerPlan: 'unchanged', // 'unchanged' | 'balanced' | 'high_performance'
+  gpuPreference: 'default', // 'default' | 'high_performance' | 'power_saving'
+  disableFullscreenOptimizations: false,
+  highDpiAware: false,
+  shaderCacheBoost: false,
+  trimLauncherOnLaunch: true,
+  detectedEngine: '',
   customEnvVars: {}
 };
 
@@ -236,29 +242,144 @@ export class PerformanceService {
     };
   }
 
+  async inspectGameGraphics(game) {
+    if (!game?.executablePath) {
+      return {
+        engine: 'Native / Custom',
+        hasDxvkDlls: false,
+        hasWrappers: false,
+        hasVulkan: false,
+        hasDlss: false,
+        hasFsr: false,
+        targetBinaryCount: 1,
+        gpuPreference: 'default',
+        disableFullscreenOptimizations: false,
+        highDpiAware: false
+      };
+    }
+
+    if (typeof window !== 'undefined' && window.VaporNative?.inspectGameGraphics) {
+      try {
+        const info = await window.VaporNative.inspectGameGraphics(game.executablePath);
+        if (info && info.engine) {
+          return info;
+        }
+      } catch (err) {
+        console.warn('Rust graphics inspection failed:', err);
+      }
+    }
+
+    const exe = String(game.executablePath || '').toLowerCase();
+    const engine = exe.includes('win64-shipping') || exe.includes('ue4') || exe.includes('ue5')
+      ? 'Unreal Engine'
+      : 'Native / Custom';
+    return {
+      engine,
+      hasDxvkDlls: false,
+      hasWrappers: false,
+      hasVulkan: false,
+      hasDlss: false,
+      hasFsr: false,
+      targetBinaryCount: 1,
+      gpuPreference: game.performanceProfile?.gpuPreference || 'default',
+      disableFullscreenOptimizations: Boolean(game.performanceProfile?.disableFullscreenOptimizations),
+      highDpiAware: Boolean(game.performanceProfile?.highDpiAware)
+    };
+  }
+
+  async trimLauncherResources() {
+    if (typeof window !== 'undefined' && window.VaporNative?.trimLauncherResources) {
+      try {
+        return await window.VaporNative.trimLauncherResources();
+      } catch (err) {
+        console.warn('Resource trim failed:', err);
+      }
+    }
+    return { trimmed: false, beforeMb: 0, afterMb: 0 };
+  }
+
+  async applyHardwareAccelerationProfile(game, patch = {}) {
+    if (!game) return null;
+    const updated = await this.saveGameProfile(game.id, patch);
+    if (game.executablePath && typeof window !== 'undefined' && window.VaporNative?.applyWindowsGpuProfile) {
+      try {
+        await window.VaporNative.applyWindowsGpuProfile(
+          game.executablePath,
+          updated.gpuPreference || 'default',
+          Boolean(updated.disableFullscreenOptimizations),
+          Boolean(updated.highDpiAware)
+        );
+      } catch (err) {
+        console.warn('Windows GPU registry update skipped:', err);
+      }
+    }
+    return updated;
+  }
+
+  async resetHardwareAccelerationProfile(game) {
+    if (!game) return null;
+    if (game.executablePath && typeof window !== 'undefined' && window.VaporNative?.resetWindowsGpuProfile) {
+      try {
+        await window.VaporNative.resetWindowsGpuProfile(game.executablePath);
+      } catch (err) {
+        console.warn('Windows GPU registry reset skipped:', err);
+      }
+    }
+    return this.saveGameProfile(game.id, {
+      gpuPreference: 'default',
+      disableFullscreenOptimizations: false,
+      highDpiAware: false,
+      enableDxvkAsync: false,
+      shaderCacheBoost: false,
+      renderer: 'default',
+      processPriority: 'normal',
+      cpuAffinity: 'all',
+      powerPlan: 'unchanged',
+      timerResolution: false
+    });
+  }
+
   /**
    * Smart Optimization Engine: Formulate actionable tuning recommendations based on diagnostics
    */
   async getSmartRecommendations(game) {
-    const diag = await this.diagnoseGame(game);
+    const [diag, gfx] = await Promise.all([
+      this.diagnoseGame(game),
+      this.inspectGameGraphics(game)
+    ]);
     const recommendations = [];
 
-    // 1. DXVK Async Recommendation (for DirectX 11/12 shader stutter in cracked releases)
+    // 1. Force Discrete High-Performance GPU + Bypass Windows FSO/DPI overhead
+    recommendations.push({
+      id: 'discrete_gpu_pipeline',
+      title: 'Force High-Performance GPU & Bypass Fullscreen Optimizations',
+      description: 'Registers the standalone executable in Windows DirectX UserGpuPreferences (GpuPreference=2) so hybrid laptops never run it on iGPU, and strips DWM Fullscreen Optimizations / DPI scaling lag.',
+      category: 'Hardware Acceleration',
+      impact: 'high',
+      patch: {
+        gpuPreference: 'high_performance',
+        disableFullscreenOptimizations: true,
+        highDpiAware: true,
+        detectedEngine: gfx.engine
+      }
+    });
+
+    // 2. DXVK Async & Shader Cache Boost (Engine-aware flags)
     const isGoldbergOrCodex = (game?.emulatorType || '').toLowerCase().includes('goldberg') ||
                               (game?.emulatorType || '').toLowerCase().includes('codex') ||
                               (game?.emulatorType || '').toLowerCase().includes('steam api');
-    if (isGoldbergOrCodex || diag.stutterRisk !== 'low') {
+    if (isGoldbergOrCodex || diag.stutterRisk !== 'low' || gfx.hasDxvkDlls || gfx.hasVulkan) {
       recommendations.push({
         id: 'dxvk_async',
-        title: 'DXVK Async Vulkan Translation Layer',
-        description: 'Bypasses legacy Windows D3D11/D3D12 pipeline stalls by compiling shaders asynchronously. Eliminates 90% of hitching in cracked standalone games.',
+        title: 'DXVK Async & Disk Shader Cache Boost',
+        description: 'Enables asynchronous shader compilation env vars (DXVK_ASYNC, __GL_SHADER_DISK_CACHE, DXVK_STATE_CACHE) and engine-appropriate graphics API flags.',
         category: 'Graphics & Shader Pipeline',
         impact: 'high',
-        patch: { enableDxvkAsync: true, renderer: 'vulkan_dxvk' }
+        patch: { enableDxvkAsync: true, renderer: 'vulkan_dxvk', shaderCacheBoost: true, detectedEngine: gfx.engine }
       });
     }
 
-    // 2. CPU Core Affinity Lock (P-Core Pinning)
+    // 3. CPU Core Affinity Lock (P-Core Pinning)
     if (diag.specs.cpu.isHybrid) {
       recommendations.push({
         id: 'p_core_affinity',
@@ -270,21 +391,21 @@ export class PerformanceService {
       });
     }
 
-    // 3. Process Priority Optimization
+    // 4. Process Priority & High-Performance Power Plan
     recommendations.push({
       id: 'high_priority',
-      title: 'Elevate Process Priority to High',
-      description: 'Ensures the game rendering threads receive scheduling precedence over background Windows telemetry and services.',
+      title: 'Elevate Process Priority & High-Performance Power Plan',
+      description: 'Elevates CPU scheduling priority, switches Windows power scheme during play, and trims Vapor background RAM on launch.',
       category: 'Windows Process Model',
       impact: 'medium',
-      patch: { processPriority: 'high' }
+      patch: { processPriority: 'high', powerPlan: 'high_performance', trimLauncherOnLaunch: true }
     });
 
-    // 4. 0.5ms Timer Resolution Precision
+    // 5. 1ms High-Precision Timer Resolution
     recommendations.push({
       id: 'timer_resolution',
-      title: 'High-Precision 0.5ms Windows Timer Resolution',
-      description: 'Tightens the Windows internal clock interrupt from default 15.6ms down to 0.5ms, improving frametime consistency and reducing micro-stutter.',
+      title: 'High-Precision 1ms Windows Timer Resolution',
+      description: 'Tightens the Windows internal clock interrupt from default 15.6ms down to 1ms while playing (restored on exit), improving frametime pacing.',
       category: 'System Latency',
       impact: 'medium',
       patch: { timerResolution: true }
@@ -292,6 +413,7 @@ export class PerformanceService {
 
     return {
       diagnostics: diag,
+      graphics: gfx,
       recommendations
     };
   }
@@ -326,7 +448,7 @@ export class PerformanceService {
   }
 
   /**
-   * Apply all smart recommendations with 1 click
+   * Apply all smart recommendations with 1 click (also writes Windows GPU & FSO profile immediately)
    */
   async applySmartOptimizations(game) {
     if (!game) return null;
@@ -339,26 +461,37 @@ export class PerformanceService {
       }
     }
 
-    return await this.saveGameProfile(game.id, mergedPatch);
+    return await this.applyHardwareAccelerationProfile(game, mergedPatch);
   }
 
   /**
-   * Build execution flags & PowerShell launcher parameters for a game
+   * Build execution flags & native launcher parameters for a game
    */
   buildLaunchParameters(game) {
     const profile = this.getGameProfile(game);
+    const hwSettings = storageService.getSettings()?.hardwareAccelOptimizer || {};
     const envVars = { ...(profile.customEnvVars || {}) };
-    let extraArgs = [];
+    const extraArgs = [];
 
-    // Renderer & DXVK
+    // Engine-aware Renderer & DXVK Shader Pipeline
     if (profile.enableDxvkAsync || profile.renderer === 'vulkan_dxvk') {
       envVars['DXVK_ASYNC'] = '1';
       envVars['DXVK_STATE_CACHE'] = '1';
-      extraArgs.push('-force-vulkan');
+      const engine = (profile.detectedEngine || '').toLowerCase();
+      extraArgs.push(engine.includes('unreal') ? '-vulkan' : '-force-vulkan');
     } else if (profile.renderer === 'dx11') {
       extraArgs.push('-dx11');
     } else if (profile.renderer === 'dx12') {
       extraArgs.push('-dx12');
+    } else if (profile.renderer === 'opengl') {
+      extraArgs.push('-force-glcore');
+    }
+
+    if (profile.shaderCacheBoost) {
+      envVars['DXVK_STATE_CACHE'] = '1';
+      envVars['__GL_SHADER_DISK_CACHE'] = '1';
+      envVars['__GL_THREADED_OPTIMIZATIONS'] = '1';
+      envVars['MESA_SHADER_CACHE_DISABLE'] = 'false';
     }
 
     // Process Priority mapping
@@ -375,13 +508,35 @@ export class PerformanceService {
       affinityMask = profile.affinityMask;
     }
 
+    const gpuPreference =
+      profile.gpuPreference && profile.gpuPreference !== 'default'
+        ? profile.gpuPreference
+        : (hwSettings.preferDiscreteGpu ? 'high_performance' : 'default');
+    const disableFullscreenOptimizations = Boolean(
+      profile.disableFullscreenOptimizations || hwSettings.disableFullscreenOptimizations
+    );
+    const highDpiAware = Boolean(profile.highDpiAware || hwSettings.highDpiAware);
+    const timerResolution = Boolean(profile.timerResolution || hwSettings.autoTimerResolution);
+    const powerPlan =
+      profile.powerPlan && profile.powerPlan !== 'unchanged'
+        ? profile.powerPlan
+        : (hwSettings.defaultPowerPlan || 'unchanged');
+    const trimLauncherOnLaunch =
+      profile.trimLauncherOnLaunch !== undefined
+        ? Boolean(profile.trimLauncherOnLaunch)
+        : Boolean(hwSettings.trimLauncherOnLaunch !== false);
+
     return {
       envVars,
       extraArgs: extraArgs.join(' '),
       priorityClass,
       affinityMask,
-      timerResolution: Boolean(profile.timerResolution),
-      powerPlan: profile.powerPlan
+      timerResolution,
+      powerPlan,
+      gpuPreference,
+      disableFullscreenOptimizations,
+      highDpiAware,
+      trimLauncherOnLaunch
     };
   }
 
@@ -398,17 +553,27 @@ export class PerformanceService {
 
     const profile = this.getGameProfile(game);
     const isOptimized = profile.enableDxvkAsync || profile.processPriority === 'high' || profile.cpuAffinity === 'p_cores_only';
+    const allowSimulatedMetrics = telemetry.simulated !== false;
 
     const logEntry = {
       id: 'log_' + Date.now(),
       timestamp: new Date().toISOString(),
       durationSeconds: telemetry.durationSeconds || 60,
       isOptimized,
-      profileSummary: isOptimized ? 'Smart Tuned (DXVK + P-Cores)' : 'Default Windows Baseline',
-      avgCpuPct: telemetry.avgCpuPct != null ? telemetry.avgCpuPct : Math.round(18 + Math.random() * 22),
-      peakRamMb: telemetry.peakRamMb != null ? telemetry.peakRamMb : Math.round(3200 + Math.random() * 1400),
-      stabilityScore: telemetry.stabilityScore != null ? telemetry.stabilityScore : (isOptimized ? Math.round(91 + Math.random() * 7) : Math.round(72 + Math.random() * 8)),
-      stutterEvents: telemetry.stutterEvents != null ? telemetry.stutterEvents : (isOptimized ? Math.floor(Math.random() * 2) : Math.floor(4 + Math.random() * 6))
+      simulated: allowSimulatedMetrics,
+      profileSummary: isOptimized ? 'Smart Tuned (DXVK + P-Cores)' : 'Default Baseline',
+      avgCpuPct: telemetry.avgCpuPct != null
+        ? telemetry.avgCpuPct
+        : (allowSimulatedMetrics ? Math.round(18 + Math.random() * 22) : null),
+      peakRamMb: telemetry.peakRamMb != null
+        ? telemetry.peakRamMb
+        : (allowSimulatedMetrics ? Math.round(3200 + Math.random() * 1400) : null),
+      stabilityScore: telemetry.stabilityScore != null
+        ? telemetry.stabilityScore
+        : (allowSimulatedMetrics ? (isOptimized ? Math.round(91 + Math.random() * 7) : Math.round(72 + Math.random() * 8)) : null),
+      stutterEvents: telemetry.stutterEvents != null
+        ? telemetry.stutterEvents
+        : (allowSimulatedMetrics ? (isOptimized ? Math.floor(Math.random() * 2) : Math.floor(4 + Math.random() * 6)) : null)
     };
 
     game.performanceLogs.unshift(logEntry);

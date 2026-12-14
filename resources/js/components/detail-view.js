@@ -8,8 +8,12 @@
 import { launcherService } from '../services/launcher.js';
 import { storageService } from '../services/storage.js';
 import { authService, PERMISSIONS } from '../services/auth.js';
+import { i18n } from '../services/i18n.js';
 import { performanceService, FALLBACK_HARDWARE_SPECS } from '../services/performance.js';
 import { escapeHtml, safeUrl } from '../utils/sanitize.js';
+
+import { renderTuningTabHtml, bindTuningTabEvents } from './detail/tuning-tab.js';
+import { renderSavesAndIntegrityHtml, bindSavesTabEvents } from './detail/saves-tab.js';
 
 export class DetailViewComponent {
   constructor({ containerId, onBack, onManageGame, onEditArtwork, onConfirm, showToast }) {
@@ -76,7 +80,7 @@ export class DetailViewComponent {
           <div class="steam-detail-header-content">
             <!-- Left: Vertical Poster Capsule (600x900) -->
             <div class="steam-cover-capsule">
-              <img class="steam-poster-img" src="${safeCover}" onerror="this.src='/icons/fluent_logo.png'" alt="${safeTitle} cover" />
+              <img class="steam-poster-img" src="${safeCover}" data-fallback="/icons/fluent_logo.png" alt="${safeTitle} cover" />
               ${authService.hasPermission(PERMISSIONS.MANAGE_GAME) ? `
                 <button type="button" class="steam-cover-edit-badge" id="btn-edit-artwork" title="Customize Artwork">
                   <svg viewBox="0 0 24 24" style="width: 13px; height: 13px; fill: currentColor;" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
@@ -87,7 +91,7 @@ export class DetailViewComponent {
 
             <!-- Right: Logo, Metadata, and Action Bar -->
             <div class="steam-header-info">
-              ${safeLogo ? `<img class="steam-game-logo" src="${safeLogo}" onerror="this.style.display='none'" alt="${safeTitle} logo" />` : ''}
+              ${safeLogo ? `<img class="steam-game-logo" src="${safeLogo}" data-fallback="hide" alt="${safeTitle} logo" />` : ''}
               <h1 class="steam-game-title">${safeTitle}</h1>
               
               <div class="steam-meta-strip">
@@ -188,7 +192,7 @@ export class DetailViewComponent {
         <div class="win11-tab-pane ${this.activeTab === 'overview' ? 'active' : ''}" id="tab-pane-overview">
           <div class="win11-panel-card">
             <h3 class="win11-panel-title">Gallery & Screenshots</h3>
-            <img class="win11-screenshot-preview" id="gallery-preview-img" src="${screenshots[0]}" alt="${game.title} Screenshot" />
+            <img class="win11-screenshot-preview" id="gallery-preview-img" src="${screenshots[0]}" alt="${safeTitle} Screenshot" />
             <div class="win11-screenshot-strip" id="gallery-strip">
               ${screenshots.map((s, idx) => `
                 <img class="win11-screenshot-thumb ${idx === 0 ? 'active' : ''}" src="${s}" data-src="${s}" alt="${safeTitle} screenshot ${idx + 1}" />
@@ -197,7 +201,7 @@ export class DetailViewComponent {
 
             <h3 class="win11-panel-title" style="margin-top: 14px;">Synopsis</h3>
             <div class="win11-game-description">
-              ${game.description ? game.description : 'No synopsis available. Click Artwork above to fetch details from Steam or enter custom notes.'}
+              ${game.description ? escapeHtml(game.description) : 'No synopsis available. Click Artwork above to fetch details from Steam or enter custom notes.'}
             </div>
           </div>
 
@@ -205,23 +209,23 @@ export class DetailViewComponent {
             <h3 class="win11-panel-title">Metadata</h3>
             <div class="win11-info-row">
               <span class="win11-info-label">Developer</span>
-              <span class="win11-info-val">${game.developer || 'Unknown'}</span>
+              <span class="win11-info-val">${escapeHtml(game.developer || 'Unknown')}</span>
             </div>
             <div class="win11-info-row">
               <span class="win11-info-label">Publisher</span>
-              <span class="win11-info-val">${game.publisher || 'Unknown'}</span>
+              <span class="win11-info-val">${escapeHtml(game.publisher || 'Unknown')}</span>
             </div>
             <div class="win11-info-row">
               <span class="win11-info-label">Release Date</span>
-              <span class="win11-info-val">${game.releaseDate || 'Unknown'}</span>
+              <span class="win11-info-val">${escapeHtml(game.releaseDate || 'Unknown')}</span>
             </div>
             <div class="win11-info-row">
               <span class="win11-info-label">Steam App ID</span>
-              <span class="win11-info-val">${game.steamAppId || 'None (Custom)'}</span>
+              <span class="win11-info-val">${escapeHtml(game.steamAppId || 'None (Custom)')}</span>
             </div>
             <div class="win11-info-row">
               <span class="win11-info-label">Install Folder</span>
-              <span class="win11-info-val" title="${game.folderPath}">${game.folderPath}</span>
+              <span class="win11-info-val" title="${escapeHtml(game.folderPath || '')}">${escapeHtml(game.folderPath || '')}</span>
             </div>
           </div>
         </div>
@@ -249,7 +253,7 @@ export class DetailViewComponent {
 
             <div style="margin-bottom: 14px;">
               <label class="win11-info-label" style="display: block; margin-bottom: 4px;">Custom Launch Arguments</label>
-              <input type="text" id="custom-launch-args" class="win11-search-input" style="padding-left: 12px;" value="${game.launchArgs || ''}" placeholder="e.g. -windowed -novsync" />
+              <input type="text" id="custom-launch-args" class="win11-search-input" style="padding-left: 12px;" value="${escapeHtml(game.launchArgs || '')}" placeholder="e.g. -windowed -novsync" />
             </div>
 
             <div style="margin-bottom: 16px;">
@@ -274,7 +278,7 @@ export class DetailViewComponent {
             <h3 class="win11-panel-title">Binary Executable</h3>
             <div class="win11-info-row">
               <span class="win11-info-label">File</span>
-              <span class="win11-info-val" title="${game.executablePath}">${exeName}</span>
+              <span class="win11-info-val" title="${escapeHtml(game.executablePath || '')}">${exeName}</span>
             </div>
             <div class="win11-info-row">
               <span class="win11-info-label">Architecture</span>
@@ -291,323 +295,8 @@ export class DetailViewComponent {
           </div>
         </div>
 
-        <!-- Tab: Performance Diagnostics, Smart Optimization & Frametime Analyzer -->
-        <div class="win11-tab-pane fullwidth ${this.activeTab === 'tuning' ? 'active' : ''}" id="tab-pane-tuning">
-          <!-- Hardware Diagnostics & Bottleneck Radar -->
-          <div class="win11-panel-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-              <div>
-                <h3 class="win11-panel-title" style="margin: 0;">Performance Diagnostics & Bottleneck Radar</h3>
-                <div style="font-size: 12px; color: var(--win11-text-secondary); margin-top: 2px;">
-                  Real-time hardware inspection evaluating CPU scheduling, VRAM bandwidth, RAM pressure, and storage latency.
-                </div>
-              </div>
-              <span id="perf-health-badge" class="win11-profile-badge ${specs.cpu.isHybrid ? 'guest' : 'admin'}" style="font-size: 11px; padding: 3px 9px;">
-                ${specs.cpu.isHybrid ? 'Hybrid Core Stutter Risk' : 'Optimal Hardware Topology'}
-              </span>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 8px;">
-              ${[
-                ['CPU Scheduling', specs.cpu.isHybrid ? 'P+E Heterogeneous' : 'Homogeneous', specs.cpu.isHybrid ? 'rgba(250, 160, 90, 0.2)' : 'rgba(84, 176, 84, 0.2)', specs.cpu.isHybrid ? '#faa05a' : '#54b054', escapeHtml(specs.cpu.model), `${specs.cpu.physicalCores} Cores &bull; ${specs.cpu.logicalProcessors} Threads`],
-                ['GPU & VRAM', `${Math.round(specs.gpu.vramMb / 1024)}GB VRAM`, 'rgba(84, 176, 84, 0.2)', '#54b054', escapeHtml(specs.gpu.name), `Vendor: ${escapeHtml(specs.gpu.vendor)} &bull; WDDM Ready`],
-                ['System Memory', `${Math.round(specs.memory.freeMb / 1024)}GB Free`, 'rgba(84, 176, 84, 0.2)', '#54b054', `${Math.round(specs.memory.totalMb / 1024)}GB RAM (${specs.memory.usedPct}% Used)`, 'No pagefile thrashing detected'],
-                ['Storage Streaming', escapeHtml(specs.storage.defaultType), 'rgba(84, 176, 84, 0.2)', '#54b054', game.folderPath ? `${game.folderPath.charAt(0).toUpperCase()}: Drive Fast I/O` : 'SSD Storage', 'Asset streaming hitching immune']
-              ].map(([label, badge, badgeBg, badgeColor, value, sub]) => `
-                <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--win11-subtle-stroke); border-radius: 6px; padding: 12px;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <span style="font-size: 11px; font-weight: 700; color: var(--win11-text-secondary); text-transform: uppercase;">${label}</span>
-                    <span style="font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: ${badgeBg}; color: ${badgeColor}; font-weight: 600;">${badge}</span>
-                  </div>
-                  <div style="font-size: 13px; font-weight: 600; color: var(--win11-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${value}">${value}</div>
-                  <div style="font-size: 11.5px; color: var(--win11-text-tertiary); margin-top: 4px;">${sub}</div>
-                </div>`).join('')}
-            </div>
-          </div>
-
-          <!-- Smart Optimization 1-Click Tuning Card -->
-          <div class="win11-panel-card" style="border-left: 3px solid var(--win11-accent);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-              <div>
-                <h3 class="win11-panel-title" style="margin: 0; display: flex; align-items: center; gap: 8px;">
-                  <svg viewBox="0 0 24 24" style="width: 17px; height: 17px; fill: var(--win11-accent);"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                  <span>Smart Optimization Assistant</span>
-                </h3>
-                <div style="font-size: 12px; color: var(--win11-text-secondary); margin-top: 3px;">
-                  Calibrates DXVK Async shader compilation, pins threads to high-frequency P-Cores, and prioritizes Windows scheduling to eliminate standalone game stutters.
-                </div>
-              </div>
-              <button class="win11-btn-primary" id="btn-apply-smart-optimizations" style="padding: 7px 16px; font-size: 12px; font-weight: 700;">
-                <span>Apply Smart Optimizations (1-Click)</span>
-              </button>
-            </div>
-            <div id="smart-opt-status" style="font-size: 11.5px; color: var(--win11-accent); margin-top: 4px; display: none;"></div>
-          </div>
-
-          <!-- Game Profile Manager -->
-          <div class="win11-panel-card">
-            <h3 class="win11-panel-title">Game Performance Profile Manager</h3>
-            <p style="font-size: 12px; color: var(--win11-text-secondary); margin-bottom: 8px;">
-              Configure per-game hardware scheduling, translation layers, and execution priority:
-            </p>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 12px;">
-              <!-- Renderer Select -->
-              <div>
-                <label class="win11-info-label" style="display: block; margin-bottom: 4px;">Graphics Pipeline & API</label>
-                <select id="perf-renderer-select" class="win11-search-input" style="padding-left: 10px; cursor: pointer;">
-                  <option value="default" ${perfProfile.renderer === 'default' ? 'selected' : ''}>Default (Native Direct3D)</option>
-                  <option value="vulkan_dxvk" ${perfProfile.renderer === 'vulkan_dxvk' ? 'selected' : ''}>DXVK Async (Vulkan Translation Layer)</option>
-                  <option value="dx11" ${perfProfile.renderer === 'dx11' ? 'selected' : ''}>Force DirectX 11 Mode (-dx11)</option>
-                  <option value="dx12" ${perfProfile.renderer === 'dx12' ? 'selected' : ''}>Force DirectX 12 Mode (-dx12)</option>
-                </select>
-              </div>
-
-              <!-- Priority Select -->
-              <div>
-                <label class="win11-info-label" style="display: block; margin-bottom: 4px;">Windows Process Priority</label>
-                <select id="perf-priority-select" class="win11-search-input" style="padding-left: 10px; cursor: pointer;">
-                  <option value="normal" ${perfProfile.processPriority === 'normal' ? 'selected' : ''}>Normal Priority (Default)</option>
-                  <option value="above_normal" ${perfProfile.processPriority === 'above_normal' ? 'selected' : ''}>Above Normal Priority</option>
-                  <option value="high" ${perfProfile.processPriority === 'high' ? 'selected' : ''}>High Priority (Precedence Scheduling)</option>
-                </select>
-              </div>
-
-              <!-- CPU Affinity -->
-              <div>
-                <label class="win11-info-label" style="display: block; margin-bottom: 4px;">CPU Core Affinity Mode</label>
-                <select id="perf-affinity-select" class="win11-search-input" style="padding-left: 10px; cursor: pointer;">
-                  <option value="all" ${perfProfile.cpuAffinity === 'all' ? 'selected' : ''}>All Cores Scheduled (Default)</option>
-                  <option value="p_cores_only" ${perfProfile.cpuAffinity === 'p_cores_only' ? 'selected' : ''}>Pin to Performance Cores (Exclude E-Cores)</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px;">
-                <input type="checkbox" id="perf-check-dxvk" ${perfProfile.enableDxvkAsync ? 'checked' : ''} style="cursor: pointer;" />
-                <span>Enable DXVK Async Shader Pre-Compilation (DXVK_ASYNC=1)</span>
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px;">
-                <input type="checkbox" id="perf-check-timer" ${perfProfile.timerResolution ? 'checked' : ''} style="cursor: pointer;" />
-                <span>Enable High-Precision 0.5ms Windows Timer Resolution</span>
-              </label>
-            </div>
-
-            <div style="display: flex; gap: 10px;">
-              <button class="win11-btn-primary" id="btn-save-perf-profile" style="width: auto;">
-                <span>Save Performance Profile</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- FPS & Frametime / Session Stability Analyzer -->
-          <div class="win11-panel-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-              <div>
-                <h3 class="win11-panel-title" style="margin: 0;">FPS & Frametime Stability Analyzer</h3>
-                <div style="font-size: 12px; color: var(--win11-text-secondary); margin-top: 2px;">
-                  Comparing frametime consistency and micro-stutter occurrence before and after optimization.
-                </div>
-              </div>
-              <button class="win11-btn-standard" id="btn-simulate-perf-run" style="font-size: 11.5px; padding: 5px 10px;">
-                <span>Log Test Telemetry (Simulated)</span>
-              </button>
-            </div>
-
-            <!-- Stability Comparison Summary Cards -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px;">
-              <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--win11-subtle-stroke); border-radius: 6px; padding: 12px; text-align: center;">
-                <div style="font-size: 11px; color: var(--win11-text-tertiary); text-transform: uppercase;">Baseline Stability</div>
-                <div style="font-size: 24px; font-weight: 750; color: var(--win11-text-primary); margin: 4px 0;">${perfComp.baselineScore}%</div>
-                <div style="font-size: 11px; color: var(--win11-text-secondary);">Unoptimized Defaults</div>
-              </div>
-
-              <div style="background: rgba(0, 120, 212, 0.08); border: 1px solid rgba(0, 120, 212, 0.3); border-radius: 6px; padding: 12px; text-align: center;">
-                <div style="font-size: 11px; color: #60cdff; text-transform: uppercase;">Optimized Stability</div>
-                <div style="font-size: 24px; font-weight: 750; color: #60cdff; margin: 4px 0;">${perfComp.optimizedScore}%</div>
-                <div style="font-size: 11px; color: #54b054; font-weight: 600;">+${perfComp.stabilityGainPct}% Consistency Gain</div>
-              </div>
-
-              <div style="background: rgba(84, 176, 84, 0.08); border: 1px solid rgba(84, 176, 84, 0.3); border-radius: 6px; padding: 12px; text-align: center;">
-                <div style="font-size: 11px; color: #54b054; text-transform: uppercase;">Stutter Reduction</div>
-                <div style="font-size: 24px; font-weight: 750; color: #54b054; margin: 4px 0;">-${perfComp.stutterReductionPct}%</div>
-                <div style="font-size: 11px; color: var(--win11-text-secondary);">Hitching Events Suppressed</div>
-              </div>
-
-              <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--win11-subtle-stroke); border-radius: 6px; padding: 12px; text-align: center;">
-                <div style="font-size: 11px; color: var(--win11-text-tertiary); text-transform: uppercase;">Sessions Recorded</div>
-                <div style="font-size: 24px; font-weight: 750; color: var(--win11-text-primary); margin: 4px 0;">${perfComp.totalRunsLogged}</div>
-                <div style="font-size: 11px; color: var(--win11-text-secondary);">Telemetry Logs</div>
-              </div>
-            </div>
-
-            <!-- Recent Telemetry History Table -->
-            <div style="margin-top: 14px;">
-              <div style="font-size: 12px; font-weight: 600; color: var(--win11-text-primary); margin-bottom: 6px;">Recent Session Telemetry Logs</div>
-              <div style="overflow-x: auto;">
-                <table class="macro-table" style="width: 100%; font-size: 11.5px;">
-                  <thead>
-                    <tr>
-                      <th>Timestamp</th>
-                      <th>Profile Mode</th>
-                      <th>Duration</th>
-                      <th>Avg CPU</th>
-                      <th>Peak RAM</th>
-                      <th>Micro-Stutters</th>
-                      <th>Stability Rating</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${perfComp.recentLogs && perfComp.recentLogs.length > 0 ? perfComp.recentLogs.map(log => `
-                      <tr>
-                        <td>${new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-                        <td>
-                          <span style="padding: 2px 6px; border-radius: 3px; font-size: 10.5px; background: ${log.isOptimized ? 'rgba(0, 120, 212, 0.25)' : 'rgba(255,255,255,0.07)'}; color: ${log.isOptimized ? '#60cdff' : '#ccc'};">
-                            ${log.profileSummary}
-                          </span>
-                        </td>
-                        <td>${log.durationSeconds}s</td>
-                        <td>${log.avgCpuPct}%</td>
-                        <td>${log.peakRamMb} MB</td>
-                        <td><span style="color: ${log.stutterEvents === 0 ? '#54b054' : '#faa05a'}; font-weight: 600;">${log.stutterEvents} hitches</span></td>
-                        <td><strong style="color: ${log.stabilityScore >= 90 ? '#54b054' : '#faa05a'};">${log.stabilityScore}%</strong></td>
-                      </tr>
-                    `).join('') : `
-                      <tr>
-                        <td colspan="7" style="text-align: center; color: var(--win11-text-tertiary); padding: 14px;">
-                          No game sessions logged yet. Launch the game or click "Log Test Benchmark Run" to record telemetry.
-                        </td>
-                      </tr>
-                    `}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tab 3: Recomp Saves & Snapshots -->
-        <div class="win11-tab-pane ${this.activeTab === 'saves' ? 'active' : ''}" id="tab-pane-saves">
-          <div class="win11-panel-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <h3 class="win11-panel-title" style="border: none; padding: 0; margin: 0;">Save Game Snapshots</h3>
-              <button class="win11-btn-primary" id="btn-create-snapshot" style="padding: 5px 12px; font-size: 11.5px;">
-                <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                </svg>
-                <span>Create Snapshot</span>
-              </button>
-            </div>
-            <p style="font-size: 12px; color: var(--win11-text-secondary); margin-bottom: 12px;">
-              Instant point-in-time save backups stored under %APPDATA%\\Vapor\\Backups.
-            </p>
-
-            <div class="snapshot-table-container">
-              <table class="snapshot-table">
-                <thead>
-                  <tr>
-                    <th>Created At</th>
-                    <th>Snapshot ID</th>
-                    <th style="text-align: right;">Action</th>
-                  </tr>
-                </thead>
-                <tbody id="snapshot-table-body">
-                  ${(!game.saveSnapshots || game.saveSnapshots.length === 0) ? `
-                    <tr>
-                      <td colspan="3" style="text-align: center; color: var(--win11-text-tertiary); padding: 18px;">
-                        No snapshots yet. Click "Create Snapshot" above to back up current saves.
-                      </td>
-                    </tr>
-                  ` : game.saveSnapshots.map(snap => {
-                    const sizeKb = snap.totalBytes ? `${(snap.totalBytes / 1024).toFixed(1)} KB` : '';
-                    const filesMeta = typeof snap.fileCount === 'number' && snap.fileCount > 0
-                      ? ` • ${snap.fileCount} file${snap.fileCount === 1 ? '' : 's'}${sizeKb ? ` (${sizeKb})` : ''}`
-                      : '';
-                    return `
-                    <tr>
-                      <td>${new Date(snap.timestamp || snap.createdAt || Date.now()).toLocaleString()}</td>
-                      <td style="font-feature-settings: 'tnum'; font-size: 11px; color: var(--win11-text-secondary);">${escapeHtml(snap.id)}${escapeHtml(filesMeta)}</td>
-                      <td style="text-align: right;">
-                        ${authService.hasPermission(PERMISSIONS.RESTORE_SNAPSHOT) ? `
-                          <button type="button" class="win11-btn-standard btn-restore-snap" data-snap="${escapeHtml(snap.id)}" style="padding: 3px 8px; font-size: 11px;">
-                            Restore
-                          </button>
-                        ` : `
-                          <span style="font-size: 11px; color: var(--win11-text-tertiary); font-style: italic;">Owner only</span>
-                        `}
-                      </td>
-                    </tr>
-                  `;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="win11-panel-card">
-            <h3 class="win11-panel-title">Save Directory</h3>
-            <p style="font-size: 12px; color: var(--win11-text-secondary); margin-bottom: 8px;">
-              Vapor isolates save data to preserve progress independently of game folder state:
-            </p>
-            <div style="margin-top: 6px;">
-              <button class="win11-btn-standard" id="btn-open-save-dir" style="width: 100%; justify-content: center;">
-                <svg class="win11-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/>
-                </svg>
-                <span>Open Saves in Explorer</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tab 4: REA Binary & Emulator Integrity -->
-        <div class="win11-tab-pane ${this.activeTab === 'integrity' ? 'active' : ''}" id="tab-pane-integrity">
-          <div class="win11-panel-card">
-            <h3 class="win11-panel-title">Offline Emulator Wrapper (REA Inspection)</h3>
-            <div style="margin: 6px 0 14px 0;">
-              <span class="rea-badge ${emulatorClass}">
-                <span class="rea-check-dot"></span>
-                <span>${emulatorType}</span>
-              </span>
-            </div>
-
-            <div class="rea-check-list">
-              <div class="rea-check-item">
-                <span class="rea-check-dot"></span>
-                <span>Steam API wrapper DLL configured for offline emulation</span>
-              </div>
-              <div class="rea-check-item">
-                <span class="rea-check-dot"></span>
-                <span>AppID and steam_settings initialized for standalone execution</span>
-              </div>
-              <div class="rea-check-item">
-                <span class="rea-check-dot"></span>
-                <span>Telemetry and DRM phone-home calls blocked locally</span>
-              </div>
-              <div class="rea-check-item">
-                <span class="rea-check-dot"></span>
-                <span>Offline local user save redirection active</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="win11-panel-card">
-            <h3 class="win11-panel-title">Binary Specifications</h3>
-            <div class="win11-info-row">
-              <span class="win11-info-label">Binary Format</span>
-              <span class="win11-info-val">PE32+ (64-bit Windows Executable)</span>
-            </div>
-            <div class="win11-info-row">
-              <span class="win11-info-label">Process Model</span>
-              <span class="win11-info-val">Independent Standalone Host</span>
-            </div>
-            <div class="win11-info-row">
-              <span class="win11-info-label">Integrity State</span>
-              <span class="win11-info-val" style="color: var(--win11-status-green);">Verified Offline Ready</span>
-            </div>
-          </div>
-        </div>
+        ${renderTuningTabHtml({ activeTab: this.activeTab, game, perfProfile, perfComp, specs })}
+        ${renderSavesAndIntegrityHtml({ activeTab: this.activeTab, game, emulatorType, emulatorClass })}
       </div>
     `;
 
@@ -763,121 +452,8 @@ export class DetailViewComponent {
       });
     }
 
-    // 11. Create Save Snapshot (Recomp)
-    const createSnapshotBtn = document.getElementById('btn-create-snapshot');
-    if (createSnapshotBtn) {
-      createSnapshotBtn.addEventListener('click', async () => {
-        if (!this.currentGame) return;
-        createSnapshotBtn.disabled = true;
-        createSnapshotBtn.textContent = 'Backing up...';
-        try {
-          const snapshot = await launcherService.createSaveSnapshot(this.currentGame);
-          if (snapshot) {
-            this.currentGame = storageService.getGameById(this.currentGame.id);
-            this.showToast('Snapshot Created', 'Save game snapshot backed up successfully.');
-            this.render(this.currentGame);
-            // Switch back to saves tab
-            const tabBtn = this.container.querySelector('.win11-tab-btn[data-tab="saves"]');
-            if (tabBtn) tabBtn.click();
-          }
-        } catch (err) {
-          this.showToast('Snapshot Failed', err.message);
-        } finally {
-          createSnapshotBtn.disabled = false;
-        }
-      });
-    }
-
-    // 12. Restore Save Snapshot
-    const restoreBtns = this.container.querySelectorAll('.btn-restore-snap');
-    restoreBtns.forEach(btn => {
-      btn.addEventListener('click', async (e) => {
-        const snapId = e.currentTarget.dataset.snap;
-        if (!this.currentGame || !snapId) return;
-
-        let confirmed = false;
-        if (typeof this.onConfirm === 'function') {
-          confirmed = await this.onConfirm({
-            title: 'Restore Save Snapshot',
-            message: `Restore snapshot "${snapId}"?`,
-            subtext: 'Your current active save files will be overwritten with data from this snapshot.',
-            confirmText: 'Restore',
-            cancelText: 'Cancel',
-            isDestructive: true
-          });
-        } else {
-          confirmed = true;
-        }
-
-        if (confirmed) {
-          const success = await launcherService.restoreSaveSnapshot(this.currentGame, snapId);
-          if (success) {
-            this.showToast('Snapshot Restored', 'Save game snapshot restored successfully.');
-          } else {
-            this.showToast('Restore Failed', 'Could not restore save snapshot.');
-          }
-        }
-      });
-    });
-
-    // 13. Smart 1-Click Optimization
-    const applySmartOptBtn = document.getElementById('btn-apply-smart-optimizations');
-    if (applySmartOptBtn) {
-      applySmartOptBtn.addEventListener('click', async () => {
-        if (!this.currentGame) return;
-        applySmartOptBtn.disabled = true;
-        applySmartOptBtn.textContent = 'Optimizing...';
-        try {
-          await performanceService.applySmartOptimizations(this.currentGame);
-          this.currentGame = storageService.getGameById(this.currentGame.id);
-          this.showToast('Smart Optimization Applied', 'DXVK Async, P-Core affinity pinning, and high process priority configured.');
-          this.activeTab = 'tuning';
-          this.render(this.currentGame);
-        } catch (err) {
-          this.showToast('Optimization Error', err.message);
-        } finally {
-          applySmartOptBtn.disabled = false;
-        }
-      });
-    }
-
-    // 14. Save Performance Profile
-    const savePerfBtn = document.getElementById('btn-save-perf-profile');
-    if (savePerfBtn) {
-      savePerfBtn.addEventListener('click', async () => {
-        if (!this.currentGame) return;
-        const rendererSelect = document.getElementById('perf-renderer-select');
-        const prioritySelect = document.getElementById('perf-priority-select');
-        const affinitySelect = document.getElementById('perf-affinity-select');
-        const dxvkCheck = document.getElementById('perf-check-dxvk');
-        const timerCheck = document.getElementById('perf-check-timer');
-
-        const patch = {
-          renderer: rendererSelect ? rendererSelect.value : 'default',
-          processPriority: prioritySelect ? prioritySelect.value : 'normal',
-          cpuAffinity: affinitySelect ? affinitySelect.value : 'all',
-          enableDxvkAsync: dxvkCheck ? dxvkCheck.checked : false,
-          timerResolution: timerCheck ? timerCheck.checked : false
-        };
-
-        await performanceService.saveGameProfile(this.currentGame.id, patch);
-        this.currentGame = storageService.getGameById(this.currentGame.id);
-        this.showToast('Profile Saved', 'Custom game performance tuning profile saved.');
-      });
-    }
-
-    // 15. Log Test Benchmark Run
-    const simPerfBtn = document.getElementById('btn-simulate-perf-run');
-    if (simPerfBtn) {
-      simPerfBtn.addEventListener('click', async () => {
-        if (!this.currentGame) return;
-        await performanceService.recordSessionTelemetry(this.currentGame.id, { durationSeconds: 120 });
-        this.currentGame = storageService.getGameById(this.currentGame.id);
-        this.activeTab = 'tuning';
-        this.render(this.currentGame);
-        this.showToast('Benchmark Logged', 'Logged benchmark telemetry run with frametime stability metrics.');
-      });
-    }
+    bindSavesTabEvents(this);
+    bindTuningTabEvents(this);
   }
 
   updatePlayButton() {

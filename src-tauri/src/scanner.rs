@@ -104,9 +104,20 @@ pub fn fs_read_dir(path: String) -> Result<Vec<FsDirEntry>, String> {
     Ok(entries)
 }
 
+const MAX_TEXT_READ_BYTES: usize = 512 * 1024; // 512 KB cap for .ini/.txt probing
+
 #[tauri::command]
 pub fn fs_read_file(path: String) -> Result<String, String> {
-    fs::read_to_string(&path).map_err(|e| format!("Failed reading file {path}: {e}"))
+    use std::io::Read;
+    let file = fs::File::open(&path).map_err(|e| format!("Failed opening file {path}: {e}"))?;
+    let mut buf = Vec::new();
+    file.take((MAX_TEXT_READ_BYTES + 1) as u64)
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("Failed reading file {path}: {e}"))?;
+    if buf.len() > MAX_TEXT_READ_BYTES {
+        return Err(format!("File {path} exceeds 512 KB metadata read limit"));
+    }
+    String::from_utf8(buf).map_err(|e| format!("File {path} is not valid UTF-8: {e}"))
 }
 
 #[tauri::command]
@@ -215,5 +226,14 @@ mod tests {
         assert!(is_supported_binary_name("Celeste.app", true));
         assert!(!is_supported_binary_name("README.txt", false));
         assert!(!is_supported_binary_name("ContentDir", true));
+    }
+
+    #[test]
+    fn rejects_oversized_fs_read_file() {
+        let path = std::env::temp_dir().join(format!("vapor_test_big_{}.txt", std::process::id()));
+        let _ = fs::remove_file(&path);
+        fs::write(&path, vec![b'A'; MAX_TEXT_READ_BYTES + 64]).unwrap();
+        assert!(fs_read_file(path.to_string_lossy().to_string()).is_err());
+        let _ = fs::remove_file(&path);
     }
 }
