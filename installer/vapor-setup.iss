@@ -35,7 +35,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\dist\Vapor-Launcher-Rust-Win64\Vapor.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dist\Vapor-Launcher-Rust-Win64\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Vapor-Launcher-Rust-Win64\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

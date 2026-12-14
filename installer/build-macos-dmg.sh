@@ -88,10 +88,16 @@ ln -s /Applications "${DMG_ROOT}/Applications"
 
 DMG_OUT="${OUT_DIR}/vapor-launcher-v${VERSION}-macos-universal.dmg"
 rm -f "${DMG_OUT}"
-hdiutil create \
-  -volname "${APP_NAME} ${VERSION}" \
-  -srcfolder "${DMG_ROOT}" \
-  -ov -format UDZO \
-  "${DMG_OUT}"
+for attempt in 1 2 3; do
+  if hdiutil create -volname "${APP_NAME} ${VERSION}" -srcfolder "${DMG_ROOT}" -ov -format UDZO "${DMG_OUT}"; then
+    break
+  fi
+  if [ "${attempt}" -eq 3 ]; then
+    echo "hdiutil create failed after 3 attempts" >&2
+    exit 1
+  fi
+  echo "Retrying hdiutil create (attempt $((attempt + 1))/3)..."
+  sleep 3
+done
 
 ls -lh "${DMG_OUT}"

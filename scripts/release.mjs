@@ -17,9 +17,11 @@ const cargoPath = 'src-tauri/Cargo.toml';
 const tauriConfPath = 'src-tauri/tauri.conf.json';
 const issPath = 'installer/vapor-setup.iss';
 const storageJsPath = 'resources/js/services/storage.js';
+const readmePaths = ['README.md', 'README.en.md'];
 
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-const [maj, min, pat] = pkg.version.split('.').map(Number);
+const prevVersion = pkg.version;
+const [maj, min, pat] = prevVersion.split('.').map(Number);
 
 let nextVersion;
 if (arg === 'patch') nextVersion = `${maj}.${min}.${pat + 1}`;
@@ -71,12 +73,24 @@ if (fs.existsSync(storageJsPath)) {
   );
 }
 
+// 6. README.md & README.en.md version links
+const updatedReadmes = [];
+for (const rp of readmePaths) {
+  if (fs.existsSync(rp)) {
+    const raw = fs.readFileSync(rp, 'utf8');
+    const escapedPrev = prevVersion.replace(/\./g, '\\.');
+    const next = raw.replace(new RegExp(`v${escapedPrev}`, 'g'), `v${nextVersion}`);
+    fs.writeFileSync(rp, next, 'utf8');
+    updatedReadmes.push(`"${rp}"`);
+  }
+}
+
 const run = (cmd) => {
   console.log(`> ${cmd}`);
   execSync(cmd, { stdio: 'inherit' });
 };
 
-run(`git add "${pkgPath}" "${cargoPath}" "${tauriConfPath}" "${issPath}" "${storageJsPath}"`);
+run(`git add "${pkgPath}" "${cargoPath}" "${tauriConfPath}" "${issPath}" "${storageJsPath}" ${updatedReadmes.join(' ')}`);
 run(`git commit -m "chore(release): ${tag}"`);
 run(`git tag -a ${tag} -m "Release ${tag}"`);
 

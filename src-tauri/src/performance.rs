@@ -686,7 +686,10 @@ pub fn inspect_game_graphics(executable_path: String) -> Result<GameGraphicsInsp
     };
 
     #[cfg(not(windows))]
-    let (gpu_preference, disable_fso, high_dpi_aware) = ("default".to_string(), false, false);
+    let (gpu_preference, disable_fso, high_dpi_aware) = {
+        let _ = inspect_target;
+        ("default".to_string(), false, false)
+    };
 
     Ok(GameGraphicsInspection {
         engine: scan.engine,

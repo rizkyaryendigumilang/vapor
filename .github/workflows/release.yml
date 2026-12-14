@@ -85,9 +85,17 @@ jobs:
           $wv2 = (Get-ChildItem "src-tauri\target\release\build" -Filter "WebView2Loader.dll" -Recurse | Where-Object { $_.FullName -like "*x64*" } | Select-Object -First 1).FullName
           if ($wv2) { Copy-Item $wv2 "$stage\WebView2Loader.dll" -Force }
 
-          # Resolve Inno Setup 6 compiler (PATH or standard Windows runner install dir)
+          # Resolve Inno Setup 6 compiler (PATH, standard install dir, or Chocolatey fallback)
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
-          if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            $stdPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $stdPath) { $iscc = $stdPath }
+          }
+          if (-not $iscc -or -not (Test-Path $iscc)) {
+            Write-Host "Installing Inno Setup via Chocolatey fallback..."
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
           if (-not (Test-Path $iscc)) { throw "Inno Setup 6 (ISCC.exe) not found on runner" }
 
           # Compile Inno Setup 6 single-file Windows native installer (Full Install mode — no portable.flag)

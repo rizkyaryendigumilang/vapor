@@ -1,0 +1,4 @@
+# Ensure Linux/macOS shell scripts and CI configs always use LF line endings
+*.sh text eol=lf
+.github/**/*.yml text eol=lf
+installer/*.iss text eol=crlf

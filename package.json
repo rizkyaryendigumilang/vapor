@@ -23,6 +23,14 @@
     "lightweight",
     "desktop"
   ],
-  "author": "Vapor Team",
-  "license": "MIT"
+  "author": "Rizky Aryendi Gumilang (Vapor Team)",
+  "license": "MIT",
+  "homepage": "https://github.com/rizkyaryendigumilang/vapor#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rizkyaryendigumilang/vapor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rizkyaryendigumilang/vapor/issues"
+  }
 }
